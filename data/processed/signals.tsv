@@ -1,0 +1,144 @@
+index	name	kind
+0	(2S)-2-hydroxy-3,4-dioxopentyl phosphate	molecule
+1	(2S)-2-isopropylmalate	molecule
+2	(2S,3S)-2-methylcitrate	molecule
+3	(4S)-4,5-dihydroxypentane-2,3-dione	molecule
+4	(S)-2-acetolactate	molecule
+5	(S)-lactate	molecule
+6	2,4-dinitrophenol	molecule
+7	2-C-methyl-D-erythritol-2,4-cyclodiphosphate	molecule
+8	2-dehydro-3-deoxy-D-gluconate 6-phosphate	molecule
+9	3,6-diaminoacridine	molecule
+10	3-(3-hydroxyphenyl)propanoate	molecule
+11	3-phenylpropanoate	molecule
+12	4-aminobutanoate	molecule
+13	5-dehydro-D-gluconate	molecule
+14	6-sulfo-D-quinovose	molecule
+15	ADP	molecule
+16	ADP-α-D-glucose	molecule
+17	ATP	molecule
+18	Co2+	molecule
+19	Cu+	molecule
+20	D-allose	molecule
+21	D-fructuronate	molecule
+22	D-fucose	molecule
+23	D-galactonate	molecule
+24	D-galactose	molecule
+25	D-gluconate	molecule
+26	D-ribose	molecule
+27	D-serine	molecule
+28	D-sorbitol	molecule
+29	D-trehalose 6-phosphate	molecule
+30	D-xylonate	molecule
+31	Fe2+	molecule
+32	L-alanine	molecule
+33	L-arabinose	molecule
+34	L-arginine	molecule
+35	L-ascorbate 6-phosphate	molecule
+36	L-asparagine	molecule
+37	L-carnitine	molecule
+38	L-fuculose 1-phosphate	molecule
+39	L-glutamate	molecule
+40	L-glutamine	molecule
+41	L-leucine	molecule
+42	L-lysine	molecule
+43	L-phenylalanine	molecule
+44	L-rhamnose	molecule
+45	L-tartrate	molecule
+46	L-tryptophan	molecule
+47	L-tyrosine	molecule
+48	Mn2+	molecule
+49	N-acetyl-D-glucosamine 6-phosphate	molecule
+50	N-acetyl-D-muramate 6-phosphate	molecule
+51	N-acetylneuraminate	molecule
+52	N6-(1-deoxy-6-O-phospho-D-fructos-1-yl)-L-lysine	molecule
+53	Na+	molecule
+54	Ni2+	molecule
+55	S-adenosyl-L-methionine	molecule
+56	S-methyl-5'-thioadenosine	molecule
+57	Zn2+	molecule
+58	a [2Fe-2S] iron-sulfur cluster	molecule
+59	adenine	molecule
+60	adenosine 5'-phosphosulfate	molecule
+61	allantoin	molecule
+62	allolactose	molecule
+63	an acyl-CoA	molecule
+64	antimonite	molecule
+65	arsenite	molecule
+66	autoinducer 2	molecule
+67	biotinyl-5'-adenylate	molecule
+68	cadaverine	molecule
+69	carbonylcyanide m-chlorophenylhydrazone	molecule
+70	choline	molecule
+71	cyanate	molecule
+72	cyclic-AMP	molecule
+73	cytidine	molecule
+74	ethidium	molecule
+75	formaldehyde	molecule
+76	formate	molecule
+77	glutarate	molecule
+78	glycerol	molecule
+79	glycine	molecule
+80	glycolate	molecule
+81	glyoxylate	molecule
+82	hydrogen peroxide	molecule
+83	hypoxanthine	molecule
+84	maltotriose	molecule
+85	melibiose	molecule
+86	methylglyoxal	molecule
+87	molybdate	molecule
+88	nitric oxide	molecule
+89	oxygen	molecule
+90	phenylacetyl-CoA	molecule
+91	ppGpp	molecule
+92	putrescine	molecule
+93	pyruvate	molecule
+94	redox-cycling compounds	molecule
+95	rhodamine 6G	molecule
+96	salicylate	molecule
+97	sn-glycerol 3-phosphate	molecule
+98	spermidine	molecule
+99	thiosulfate	molecule
+100	thymine	molecule
+101	trimethylamine N-oxide	molecule
+102	tris	molecule
+103	uracil	molecule
+104	xanthosine	molecule
+105	α-D-galacturonate	molecule
+106	α-D-glucuronate	molecule
+107	α-D-xylopyranose	molecule
+108	β-D-fructofuranose 1-phosphate	molecule
+109	phosphorylation:ArcA	phosphorylation
+110	phosphorylation:AtoC	phosphorylation
+111	phosphorylation:BaeR	phosphorylation
+112	phosphorylation:BasR	phosphorylation
+113	phosphorylation:BolA	phosphorylation
+114	phosphorylation:BtsR	phosphorylation
+115	phosphorylation:CpxR	phosphorylation
+116	phosphorylation:CreB	phosphorylation
+117	phosphorylation:CusR	phosphorylation
+118	phosphorylation:DcuR	phosphorylation
+119	phosphorylation:DpiA	phosphorylation
+120	phosphorylation:EvgA	phosphorylation
+121	phosphorylation:GlrR	phosphorylation
+122	phosphorylation:HprR	phosphorylation
+123	phosphorylation:KdpE	phosphorylation
+124	phosphorylation:NarL	phosphorylation
+125	phosphorylation:NarP	phosphorylation
+126	phosphorylation:NtrC	phosphorylation
+127	phosphorylation:OmpR	phosphorylation
+128	phosphorylation:PhoB	phosphorylation
+129	phosphorylation:PhoP	phosphorylation
+130	phosphorylation:QseB	phosphorylation
+131	phosphorylation:RcsB	phosphorylation
+132	phosphorylation:RstA	phosphorylation
+133	phosphorylation:TorR	phosphorylation
+134	phosphorylation:UhpA	phosphorylation
+135	phosphorylation:UvrY	phosphorylation
+136	phosphorylation:ZraR	phosphorylation
+137	sigma:sigma19	sigma
+138	sigma:sigma24	sigma
+139	sigma:sigma28	sigma
+140	sigma:sigma32	sigma
+141	sigma:sigma38	sigma
+142	sigma:sigma54	sigma

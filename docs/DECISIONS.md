@@ -47,3 +47,4 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-23 | One signal per effector molecule, shared by the TFs sensing it, because it is more realistic; linear-control prediction becomes min(d, number of sensing nodes) + 1 (Robert) |
 | 2026-11-23 | Missing sensors added only if well established and easily cited (no exhaustive literature search); other TFs without a recorded signal have no activity term; each phosphorylation-activated TF has its own signal (Robert) |
 | 2026-11-23 | Sensor signs from RegulonDB; only shared molecules checked, because signals are symmetric and only relative signs matter; ZntR, NikR and CueR (both signs listed) set positive, as are MetJ and MntR, where the sign is immaterial (Robert) |
+| 2026-11-23 | Sensor table approved as drafted (143 signals, 132 sensing nodes, ExuR keeps RegulonDB's sign for galacturonate): the aim is one fixed shared starting network, not exact biology (Robert) |

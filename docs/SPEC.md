@@ -69,7 +69,7 @@ Note that sigma(.) is the logistic function, while sigma\_i and sigma\_m are sta
 
 **Scaled-down network for D1.** The number of TFs in bacterial genomes grows roughly with the square of the number of genes (van Nimwegen, Trends Genet. 2003). With the constant fit to E. coli (240 TFs / 4748^2 genes = 1.1e-5, RegulonDB 12.2 counts), about 1000 genes gives about 11 TFs, plus the six sigma factors (about 17 regulators). The "about 1000 genes" is the count before merging output genes, since the scaling law counts genes; the D1 network therefore has fewer nodes. Choose TFs first (high out-degree, including sensing TFs; these will mostly be global regulators such as CRP, FNR, IHF, Fis, ArcA, NarL, Lrp), then sample genes from their targets, and check that the degree distribution resembles the full network's. If run times require, the number of genes may be reduced further while keeping about 17 regulators (logged). Using a genome-level scaling law for a subnetwork's proportions is a modeling choice.
 
-**Processed network files** (data/processed/, described in its README): nodes.tsv (topological order), edges.tsv, removed\_edges.tsv, network.json. Dual signs are drawn once per (regulator, target gene or merged group), so TF nodes sharing a gene receive the same sign.
+**Processed network files** (data/processed/, described in its README): nodes.tsv (topological order), edges.tsv, removed\_edges.tsv, signals.tsv, sensors.tsv, network.json. The sensor links come from data/curated/sensor\_table.tsv (143 signals, 132 sensing nodes). Dual signs are drawn once per (regulator, target gene or merged group), so TF nodes sharing a gene receive the same sign.
 
 ## 5. Node model (module: Model core)
 
@@ -211,7 +211,6 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 
 **Open:**
 
-- Sensor map: rules settled (section 4); the table itself awaits review before it enters the network.
 - Shelved, only if time allows: re-run mode 3 with the unregulated output genes included, to see which regulatory interactions are favored to develop.
 - The D2 grid of (delta / tau, gamma, K) and the D3 settings, after the pilots show the capacity scale.
 - Maximum step and fixation counts.
@@ -302,3 +301,4 @@ grn-nn/
 | 2026-11-23 | One signal per effector molecule, shared by the TFs sensing it, because it is more realistic; linear-control prediction becomes min(d, number of sensing nodes) + 1 (Robert) |
 | 2026-11-23 | Missing sensors added only if well established and easily cited (no exhaustive literature search); other TFs without a recorded signal have no activity term; each phosphorylation-activated TF has its own signal (Robert) |
 | 2026-11-23 | Sensor signs from RegulonDB; only shared molecules checked, because signals are symmetric and only relative signs matter; ZntR, NikR and CueR (both signs listed) set positive, as are MetJ and MntR, where the sign is immaterial (Robert) |
+| 2026-11-23 | Sensor table approved as drafted (143 signals, 132 sensing nodes, ExuR keeps RegulonDB's sign for galacturonate): the aim is one fixed shared starting network, not exact biology (Robert) |

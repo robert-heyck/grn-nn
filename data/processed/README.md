@@ -1,7 +1,11 @@
 # Processed network
 
-Built by `python scripts/build_network.py`; do not edit by hand (SPEC section 4).
-The sensor map is not included yet (SPEC section 10).
+Built by `python scripts/build_network.py` from `data/raw/` and
+`data/curated/sensor_table.tsv`; do not edit by hand (SPEC section 4). The sensor table
+is itself built by `python scripts/build_sensor_table.py`.
+
+Use `grnnn.network.load_network("data/processed")` to read everything, including the
+sign matrix `sign` (N, N) and sensor matrix `sensor_sign` (N, d).
 
 - `nodes.tsv`: `index` (topological order, outputs last), `name`, `kind` (tf, sigma,
   output), `genes` (designated gene, or the merged genes separated by `|`), `level`
@@ -11,4 +15,8 @@ The sensor map is not included yet (SPEC section 10).
   first gene), `regulator_index`, `target_index`.
 - `removed_edges.tsv`: edges removed to make the network feedforward, with `reason`
   (self-loop or cycle).
+- `signals.tsv`: `index` (component of the signal vector), `name`, `kind` (molecule,
+  phosphorylation, sigma).
+- `sensors.tsv`: which signal acts on which node: `node`, `signal`, `sign` (+1/-1),
+  `kind`, `source`, `signal_index`, `node_index`.
 - `network.json`: release, seed and summary counts.

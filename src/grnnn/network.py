@@ -2,8 +2,7 @@
 
 The result is a directed acyclic graph of regulators (TFs and alternative sigma
 factors) and output nodes (single genes or merged groups), in topological order.
-The sensor map (which nodes receive environmental signals) is NOT built here yet:
-it is an open item in SPEC section 10.
+Sensor links (which signal acts on which node) come from data/curated/sensor_table.tsv.
 
 Weight convention used everywhere: matrix[i, j] = effect of regulator j on node i.
 """
@@ -236,11 +235,56 @@ def break_cycles(edges: dict, protected: set) -> list:
     return sorted(removed)
 
 
-def build_network(raw_dir: Path, seed: int = 0) -> dict:
-    """Build the full network (SPEC section 4), except the sensor map.
+SIGNAL_KINDS = ["molecule", "phosphorylation", "sigma"]  # order of signal components
 
-    Args: raw_dir: RegulonDB folder; seed: base seed for dual signs.
-    Returns: dict with 'nodes', 'edges', 'removed' (DataFrames, columns documented in
+
+def load_sensors(path: Path, regulators: set) -> tuple:
+    """Read the curated sensor table and number the signals (SPEC section 4).
+
+    Args: path: sensor_table.tsv; regulators: names of nodes allowed to sense.
+    Returns: (signals, links). signals: DataFrame index, name, kind, ordered by kind then
+        name. links: DataFrame node, signal, sign, kind, source, signal_index.
+        Raises ValueError on unknown nodes, kinds or signs, duplicates, or a sigma factor
+        without exactly one signal.
+    """
+    links = pd.read_csv(path, sep="\t", keep_default_na=False)
+    if not set(links["node"]) <= regulators:
+        raise ValueError(f"sensor table has unknown nodes {sorted(set(links['node']) - regulators)}")
+    if not set(links["kind"]) <= set(SIGNAL_KINDS) or not links["sign"].isin([-1, 1]).all():
+        raise ValueError("sensor table has an unknown kind or sign")
+    if links.duplicated(["node", "signal"]).any():
+        raise ValueError("sensor table has duplicate links")
+    for s in SIGMA_GENES:
+        if list(links[links["node"] == s]["kind"]) != ["sigma"]:
+            raise ValueError(f"{s} must have exactly one dedicated signal")
+    signals = links[["signal", "kind"]].drop_duplicates()
+    if signals["signal"].duplicated().any():
+        raise ValueError("a signal has two kinds")
+    rank = signals["kind"].map(SIGNAL_KINDS.index)
+    signals = signals.assign(rank=rank).sort_values(["rank", "signal"], ignore_index=True)
+    signals = pd.DataFrame({"index": range(len(signals)), "name": signals["signal"], "kind": signals["kind"]})
+    number = dict(zip(signals["name"], signals["index"]))
+    return signals, links.assign(signal_index=links["signal"].map(number))
+
+
+def responsive_nodes(edges: pd.DataFrame, sensing: set) -> set:
+    """Nodes whose value can depend on a signal: sensing nodes and everything downstream.
+
+    Args: edges: DataFrame with regulator and target; sensing: names of sensing nodes.
+    Returns: set of node names (SPEC section 3, n_eff).
+    """
+    graph = nx.DiGraph()
+    graph.add_nodes_from(sensing)
+    graph.add_edges_from(zip(edges["regulator"], edges["target"]))
+    return set(sensing).union(*(nx.descendants(graph, v) for v in sensing))
+
+
+def build_network(raw_dir: Path, sensor_table: Path, seed: int = 0) -> dict:
+    """Build the full network (SPEC section 4).
+
+    Args: raw_dir: RegulonDB folder; sensor_table: curated sensor_table.tsv;
+        seed: base seed for dual signs.
+    Returns: dict with 'nodes', 'edges', 'removed', 'signals', 'sensors' (DataFrames, columns documented in
         data/processed/README.md) and 'meta' (dict of counts).
     """
     raw = load_raw(raw_dir)
@@ -310,12 +354,23 @@ def build_network(raw_dir: Path, seed: int = 0) -> dict:
         raise RuntimeError("node order is not topological")
     removed = removed.sort_values(["reason", "target", "regulator"], ignore_index=True)
 
+    signals, sensors = load_sensors(sensor_table, set(designated))
+    sensors = sensors.assign(node_index=sensors["node"].map(index))
+    sensors = sensors.sort_values(["node_index", "signal_index"], ignore_index=True)
+    responsive = responsive_nodes(kept, set(sensors["node"]))
+
     subunits = {g for gs in raw.tf_genes.values() for g in gs}
     indegree = kept[kept["target"].isin(outputs)].groupby("target").size()
     meta = {
         "regulondb_release": "14.5.1",
         "seed": seed,
-        "sensor_map": "not built (SPEC section 10)",
+        "n_signals": len(signals),
+        "n_sensor_links": len(sensors),
+        "n_sensing_nodes": int(sensors["node"].nunique()),
+        # n_eff counts TFs; sigma factors are TF-like, so both counts are given
+        "n_eff_tf": len(responsive & set(nodes[nodes["kind"] == "tf"]["name"])),
+        "n_eff_tf_and_sigma": len(responsive & set(designated)),
+        "n_out_responsive": len(responsive & set(outputs)),
         "n_tf": int((nodes["kind"] == "tf").sum()),
         "n_sigma": int((nodes["kind"] == "sigma").sum()),
         "n_output_genes_before_merging": sum(len(g) for g in outputs.values()),
@@ -331,7 +386,11 @@ def build_network(raw_dir: Path, seed: int = 0) -> dict:
         "n_levels": int(nodes["level"].max()) + 1,
         "output_in_degree": {str(k): int(v) for k, v in sorted(Counter(indegree).items())},
     }
-    return {"nodes": nodes, "edges": kept, "removed": removed, "meta": meta}
+    return {"nodes": nodes, "edges": kept, "removed": removed, "signals": signals, "sensors": sensors, "meta": meta}
+
+
+# key in the network dict -> file name in data/processed
+TABLES = {k: k for k in ("nodes", "edges", "signals", "sensors")} | {"removed": "removed_edges"}
 
 
 def save_network(net: dict, out_dir: Path) -> None:
@@ -341,7 +400,7 @@ def save_network(net: dict, out_dir: Path) -> None:
     """
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    for key, name in (("nodes", "nodes"), ("edges", "edges"), ("removed", "removed_edges")):
+    for key, name in TABLES.items():
         net[key].to_csv(out_dir / f"{name}.tsv", sep="\t", index=False, lineterminator="\n")
     (out_dir / "network.json").write_text(json.dumps(net["meta"], indent=2) + "\n")
 
@@ -350,13 +409,14 @@ def load_network(in_dir: Path) -> dict:
     """Read a processed network and check it (SPEC sections 4 and 5).
 
     Args: in_dir: folder written by save_network.
-    Returns: build_network's dict plus 'sign', an int8 array (N, N) with
-        sign[i, j] = +1/-1 for regulator j acting on node i, 0 for no edge.
+    Returns: build_network's dict plus two int8 arrays: 'sign' (N, N), with
+        sign[i, j] = +1/-1 for regulator j acting on node i, 0 for no edge; and
+        'sensor_sign' (N, d), with sensor_sign[i, k] = +1/-1 for signal k on node i.
         Raises ValueError if the order is not topological or an output regulates.
     """
     in_dir = Path(in_dir)
     read = lambda name: pd.read_csv(in_dir / f"{name}.tsv", sep="\t", keep_default_na=False)
-    net = {"nodes": read("nodes"), "edges": read("edges"), "removed": read("removed_edges")}
+    net = {key: read(name) for key, name in TABLES.items()}
     net["meta"] = json.loads((in_dir / "network.json").read_text())
     i, j = net["edges"]["target_index"].to_numpy(), net["edges"]["regulator_index"].to_numpy()
     if not (j < i).all():
@@ -366,4 +426,7 @@ def load_network(in_dir: Path) -> dict:
     sign = np.zeros((len(net["nodes"]),) * 2, dtype=np.int8)
     sign[i, j] = net["edges"]["sign"].to_numpy()
     net["sign"] = sign
+    sensor_sign = np.zeros((len(net["nodes"]), len(net["signals"])), dtype=np.int8)
+    sensor_sign[net["sensors"]["node_index"], net["sensors"]["signal_index"]] = net["sensors"]["sign"]
+    net["sensor_sign"] = sensor_sign
     return net

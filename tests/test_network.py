@@ -82,7 +82,7 @@ def test_break_cycles_matches_brute_force():
 @pytest.fixture(scope="module")
 def built():
     """The real network, built from the raw files."""
-    return nw.build_network(ROOT / "data" / "raw", seed=0)
+    return nw.build_network(ROOT / "data/raw", ROOT / "data/curated/sensor_table.tsv", seed=0)
 
 
 def test_real_network_structure(built):
@@ -123,8 +123,54 @@ def test_save_load_round_trip(built, tmp_path):
     assert net["sign"][row["target_index"], row["regulator_index"]] == row["sign"]
 
 
+def test_sensor_map(built, tmp_path):
+    nw.save_network(built, tmp_path)
+    net = nw.load_network(tmp_path)
+    s = net["sensor_sign"]
+    assert s.shape == (len(net["nodes"]), 143)
+    assert (s != 0).sum() == len(net["sensors"]) == 161
+    kinds = net["nodes"]["kind"].to_numpy()
+    assert (s[kinds == "output"] == 0).all()  # only regulators sense
+    assert ((s[kinds == "sigma"] == 1).sum(axis=1) == 1).all()
+    row = net["sensors"].iloc[0]
+    assert s[row["node_index"], row["signal_index"]] == row["sign"]
+    # a shared molecule is one column with several nodes
+    k = net["signals"].set_index("name").loc["D-galactose", "index"]
+    assert set(net["nodes"]["name"][s[:, k] != 0]) == {"GalR", "GalS"}
+
+
+def test_sensor_table_rejects_bad_rows(tmp_path):
+    good = "".join(f"{s}\tsigma:{s}\t1\tsigma\tx\n" for s in nw.SIGMA_GENES)
+    head = "node\tsignal\tsign\tkind\tsource\n"
+    f = tmp_path / "s.tsv"
+    f.write_text(head + good)
+    assert len(nw.load_sensors(f, set(nw.SIGMA_GENES))[0]) == 6
+    for bad in ("Nope\tm\t1\tmolecule\tx\n", "sigma19\tm\t2\tmolecule\tx\n", "sigma19\tm\t1\tmolecule\tx\n"):
+        f.write_text(head + good + bad)
+        with pytest.raises(ValueError):
+            nw.load_sensors(f, set(nw.SIGMA_GENES))
+
+
+def test_responsive_nodes():
+    import pandas as pd
+
+    e = pd.DataFrame({"regulator": ["a", "b", "x"], "target": ["b", "c", "c"]})
+    assert nw.responsive_nodes(e, {"a"}) == {"a", "b", "c"}
+
+
+def test_committed_sensor_table_is_current(monkeypatch):
+    """data/curated/sensor_table.tsv matches what its script builds."""
+    import pandas as pd
+
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import build_sensor_table as bst
+
+    saved = pd.read_csv(ROOT / "data/curated/sensor_table.tsv", sep="\t", keep_default_na=False)
+    pd.testing.assert_frame_equal(bst.build_table(), saved, check_dtype=False)
+
+
 def test_committed_network_is_current(built, tmp_path):
     """data/processed matches what the code builds from data/raw."""
     nw.save_network(built, tmp_path)
-    for name in ("nodes.tsv", "edges.tsv", "removed_edges.tsv", "network.json"):
+    for name in [f"{n}.tsv" for n in nw.TABLES.values()] + ["network.json"]:
         assert (tmp_path / name).read_text() == (ROOT / "data" / "processed" / name).read_text(), name
