@@ -1,110 +1,160 @@
 # Pilot log
 
-Choices made during the unsupervised pilot runs, for Robert to review. They are provisional
-and NOT decisions: DECISIONS.md and SPEC.md are unchanged by them unless approved.
+Results of the pilot runs of 2026-11-23, for Robert to review. Nothing here is a decision:
+DECISIONS.md and SPEC.md are unchanged by it. Every pilot used one random seed.
 
 ## To do later
 
-- Redraw the network figure so it reads as a sparse neural network (layers as columns,
-  signals as inputs, outputs as one final layer).
+- Redraw the network figure so it reads as a sparse neural network.
 
-## Choices to review
+## Terms used below
 
-| # | Choice | Reason | How to undo |
-| --- | --- | --- | --- |
-| 1 | D1 layers recomputed inside the 24-regulator subnetwork (11 layers) | Layer = longest path within the network being simulated | Keep the full network's levels in `build_d1` |
-| 2 | Weights stored as (N, R), not (N, N): outputs regulate nothing | Saves memory; same convention W[target, source] | Pad with zero columns |
-| 3 | Base seeds are multiples of 100 | Seed + offset would otherwise collide between neighboring base seeds (0 + 1 = 1 + 0) | Any other spacing above 8 |
-| 4 | Pilot settings: delta/tau = 2, gamma = 0.5; K = 8 (modes 1, 2), 64 (mode 3), 24 (D1) | Below and around the predicted capacities | Edit `scripts/pilots.py` |
-| 5 | Learning rates searched on a factor-2 grid, 3,000 steps, from large to small | Keeps the search affordable | Edit `pilot2` |
-| 6 | Pilot 3 stops a run once mean log F > -0.5 | The check only asks whether it is fit | Remove `target=-0.5` |
-| 7 | Pilots write JSON summaries in `results/summaries/pilots/`, not full `runs/` folders | Run-folder logging belongs to the experiments module, not written yet | Rerun through that module |
-| 8 | Pilot runs use one realization (seed 0) | Pilots only set scales | Add seeds |
-| 9 | Processed D1 network stored in `data/processed/d1/` | Same format as the full network | Move the folder |
-| 10 | "Typically differ by more than 10%" in pilot 5 read as median relative error | The spec does not define "typically" | Also reported: fraction above 10% |
-| 11 | Learning rates must pass the halving check: distance moved in W and b at matched progress within 10% of the half-rate run, at two or more checkpoints | The 100-step rule alone let through rates that blew up inside the first window (one step lost 44 in log F) | `agrees` in `scripts/pilots.py` |
-| 12 | Pilot 3 halves the rate (up to 5 times) and records it if a run diverges | One rate per mode may not suit every K | `pilot3` |
-| 13 | Pilot 4 compares at equal step budgets (10,000; 1,500 with noise), not at convergence; mode 3 uses K = 256 as a stand-in for "near capacity"; the D3 setting is mode 2, K = 16 | Runs did not converge in the available time and capacity is not measured yet | `pilot4` |
+- **log F**: mean log fitness over the K environments; 0 is perfect, "fit" means above -0.5.
+- **Full network**: 242 TFs, 6 sigma factors, 1,833 outputs. **D1 network**: 18 TFs, 6 sigma
+  factors, 500 outputs, 21 signals, 11 hidden layers.
+- **Progress p**: 1 - log F / (initial log F); 0 at the start, 1 at a perfect fit.
+- **Plain**: gradient descent with one fixed step size for all parameters. **Adam**: gradient
+  descent that rescales the step of each parameter separately.
+- **Target displacement, two dimensionless numbers (proposed names):**
+  - D = distance of the targets from the untrained outputs, in units of tau. Without
+    clipping D = delta / tau.
+  - kappa = the part of that squared distance that differs between environments, in units of
+    tau^2. Without clipping kappa = delta^2 gamma / tau^2. Capacity is finite only if kappa > 1.
+  - Targets above the ceiling beta are set to beta (clipping), which shortens some
+    displacements. **D_eff and kappa_eff** are D and kappa measured on the clipped targets.
+    delta, gamma and tau themselves never change.
+- **Common-shift solution**: the network learns the displacement shared by all environments
+  and nothing environment-specific. Its log F is about -kappa_eff / 2 for large K.
 
-## Results
+All runs except pilots 1, 3 and 7 used D = 2, gamma = 0.5 (kappa = 2). About 14-15% of targets
+were clipped, so D_eff is about 1.8 and kappa_eff about 1.6.
 
-### Pilot 7 (estimator): passed
-Tests in `tests/test_core.py`: zero noise equals the L2 formula, agreement with brute-force
-Monte Carlo on a tiny network, and with the Gaussian closed form at small noise. My first
-version of that last test failed because its reference left out the mean shift
-sigma^2 x''/2; I corrected the reference and used a smaller sigma (0.003) instead of
-loosening the tolerance.
+## Pilot 1: initial weight size c
 
-### Pilot 1 (weight scale): c = 0.7 confirmed
-`pilot1.json`: at 0.7, 1.2% saturated, median spread 0.014, lowest mean x -3.6; at 0.8 the
-lowest is -6.0, below the -5 rule.
+- **Question:** which starting weight size c lets signals reach the outputs without
+  saturating nodes or driving them to absurdly low concentrations?
+- **Success:** under 10% of nodes saturated, 90% of responsive outputs varying by more than
+  0.001 across signals, no node with mean x below -5; take the largest such c.
+- **Result: passed, c = 0.7** (1.2% saturated; lowest mean x = -3.6; at c = 0.8 it is -6.0).
 
-### Pilot 6 (SSWM speed and precision): keep float64 on CPU
-`pilot6.json`: 5.1 ms per SSWM step on CPU in float64, 4.4 in float32; 24 and 14 ms on the GPU
-(float32, float64). float32 gains have a median relative error of 1e-6, at most 1.5%.
+## Pilot 2: step size of plain gradient descent
 
-### Targets
-At delta/tau = 2, gamma = 0.5, about 14% of targets are clipped and the realized
-delta^2 gamma / tau^2 is about 1.6, not 2.
+- **Question:** how large a step size can we use while the result stays independent of the
+  step size, as if we followed the gradient continuously?
+- **Success, both needed:** (a) the loss, averaged over 100-step windows, never rises by more than
+  1%; (b) the halving check: rerun at half the step size and compare how far W and b have
+  moved from their start *when both runs have the same progress p*. The distances must agree
+  within 10% at two or more values of p. If they differ, the two runs took different paths,
+  so the step size is affecting the solution.
+- **Result:** largest passing step size (one K each; 3,000 steps):
 
-### Pilot 5 (SSWM linearity): passes early, FAILS late; needs a decision
-D1, mode 3, K = 24, delta/tau = 2, gamma = 0.5 (`pilot5.json`, `pilot5b.json`). Median
-relative error between actual and predicted gain, sigma_m = 0.05 / 0.025 / 0.0125:
+  | Setting | Step size | log F reached | kappa_eff / 2 |
+  | --- | --- | --- | --- |
+  | full, mode 1, K = 8 | 0.125 | -0.760 | 0.79 |
+  | full, mode 2, K = 8 | 0.125 | -0.758 | 0.79 |
+  | full, mode 3, K = 64 | 0.0039 | -0.795 | 0.79 |
+  | D1, mode 3, K = 24 | 0.0625 | -0.724 | 0.78 |
 
-| progress p | fixations | median error | share of mutations that are beneficial (0.05) |
-| --- | --- | --- | --- |
-| 0 | 0 | 0.024 / 0.014 / 0.007 | 46% |
-| 0.25 | 1,096 | 0.036 / 0.021 / 0.009 | 49% |
-| 0.50 | 3,598 | 0.17 / 0.08 / 0.05 | 40% |
-| 0.75 | 49,815 | 0.93 / 0.46 / 0.23 | 27% |
-| 0.90 | 115,963 | 1.92 / 0.93 / 0.48 | 15% |
+- **Caution:** these runs end near the common-shift solution, so they had barely started on the
+  environment-specific part. The check was therefore made mostly on the easy phase. Larger step
+  sizes went further in D1 (-0.319 at 0.5) but along a different path.
+- **Failed first attempt:** used (a) only. Window averages hid blow-ups in the first 100 steps
+  (one step lost 44 in log F). Its file, `pilot2_firstpass_invalid.json`, must not be used.
 
-The 10% rule holds to about p = 0.25-0.5 only. Later gradients shrink, so curvature
-dominates and halving sigma_m once does not help. 40 minutes gave 286,472 fixations,
-reaching mean log F = -0.055, still improving, so D1 mode-3 capacity exceeds 24.
+## Pilot 3: can the optimizer fit when it must be possible?
 
-### Pilot 2, first pass: INVALID
-Kept as `pilot2_firstpass_invalid.json`. Rates passed the 100-step rule but failed the halving
-check, and pilot 3 diverged with one of them. Do not use.
+- **Question:** with gamma = 0 all environments need the same shift, which output biases alone
+  can supply. Does every mode reach it?
+- **Success:** log F > -0.5 for modes 1-3 at K = 1, 16, 128.
+- **Result: passed**, in 763-769 steps (modes 1, 2) and about 222 steps (mode 3). Runs stopped at
+  -0.5. (D = 2; D_eff = 1.81.)
 
-### Pilot 2 (learning rate, second pass)
-`pilot2.json`, 3,000 steps, delta/tau = 2, gamma = 0.5. A rate must pass the 100-step rule and
-the halving check (item 11).
+## Pilot 4: Adam or plain gradient descent
 
-| Setting | Rate | Mean log F after 3,000 steps |
+- **Question:** is plain gradient descent good enough to use outside D1?
+- **Spec's rule:** switch if Adam's *final* log F is better by more than 0.05; consider switching
+  if plain takes more than 10 times as long.
+- **Result: not decided.** 10,000 steps (1,500 with noise) instead of running to a plateau.
+  Plain had one step size (from pilot 2), Adam the best of four, chosen on this same result.
+
+  | Setting | Plain log F | Best Adam log F | Seconds for the whole run, plain / Adam | Seconds to reach -0.5, plain / Adam |
+  | --- | --- | --- | --- | --- |
+  | mode 1, K = 4 | -0.611 | -0.312 | 285 / 296 | never / 4-49 |
+  | mode 3, K = 256 | -0.793 | -0.321 | 360 / 367 | never / 50-94 |
+  | noise, mode 2, K = 16 | -0.906 | -0.593 | 86 / 97 | never / never |
+
+  One Adam step size (0.03) got stuck at log F = -9.5 in mode 3.
+- **Reading:** in mode 3 plain sits at -0.793, matching the common-shift solution (-0.795) and
+  almost flat. It may be that the untrained network responds so weakly to signals (spread
+  0.014) that the gradient for the environment-specific part is tiny, so plain needs very many
+  steps at 0.0039. This is a hypothesis; a longer plain run would test it.
+- **Not known:** whether the noise was used in the noisy run (final noise levels were not
+  saved). The *effective sample size* was monitored: the number of equally weighted noise
+  draws that carry as much information as the 64 drawn. Near 64, the draws have similar
+  fitness; near 1, one draw dominates and the estimate is poor. It stayed at 64, so the
+  estimate was accurate. It says nothing about output-gene noise and does not show that
+  the noise was unused, as an earlier summary wrongly claimed.
+
+## Pilot 5: are SSWM mutations small enough to act like a gradient?
+
+- **Question:** the argument that SSWM follows the gradient on average assumes that one mutation
+  changes log F by (gradient) x (mutation size). Is that true for sigma_m = 0.05?
+- **Test:** draw random mutations (768 at the start, 2,000 at each p below); compare the actual
+  change in log F with that prediction. The *median error* is the median over mutations of
+  |actual - predicted| / |predicted|: 0.1 means a typical mutation is 10% off.
+- **Spec's rule:** halve sigma_m if the typical error exceeds 10% (we read "typical" as the
+  median, choice 10 below).
+- **Result: passes early, fails late** (D1, mode 3, K = 24, sigma_m = 0.05 / 0.025 / 0.0125):
+
+  | p | fixations | median error | beneficial mutations at 0.05 |
+  | --- | --- | --- | --- |
+  | 0 | 0 | 0.02 / 0.01 / 0.01 | 46% |
+  | 0.25 | 1,096 | 0.04 / 0.02 / 0.01 | 49% |
+  | 0.50 | 3,598 | 0.17 / 0.08 / 0.05 | 40% |
+  | 0.75 | 49,815 | 0.93 / 0.46 / 0.23 | 27% |
+  | 0.90 | 115,963 | 1.92 / 0.93 / 0.48 | 15% |
+
+- **Reading:** expected near an optimum. The actual change is g m + H m^2 / 2 (gradient g,
+  curvature H, size m). As g goes to 0 the second term dominates for any fixed m.
+- **Run time:** the 40 minutes were a time limit I set, not convergence. log F passed -0.5 after
+  about 32,000 fixations (4.6 min; points were saved every 4,500), then crept from -0.49 to
+  -0.055 over the remaining 254,000. The spec's plateau rule (an improvement below 1e-4 per 500
+  fixations) was never met. When other thresholds would first have stopped the first stage:
+
+  | Improvement per 500 fixations below | fixations | minutes | log F |
+  | --- | --- | --- | --- |
+  | 3e-3 | 45,500 | 6.6 | -0.41 |
+  | 1e-3 | 104,000 | 14.7 | -0.19 |
+  | 5e-4 | 149,000 | 20.7 | -0.13 |
+  | 2e-4 | 248,000 | 34.8 | -0.07 |
+  | 1e-4 (spec) | not reached | over 40 | |
+
+## Pilot 6: SSWM speed and precision
+
+- **Question:** CPU in double precision or GPU in single precision?
+- **Result:** CPU double precision, 5.1 ms per step. CPU single: 4.4 ms, with gains up to 1.5%
+  wrong. GPU: 14-24 ms; timings are rough (the first GPU run may include warm-up).
+
+## Pilot 7: noisy-fitness estimator
+
+- **Question:** is the estimator of SPEC section 6 implemented correctly?
+- **Success:** equals the noise-free formula at zero noise, brute-force simulation on a tiny
+  network, and the exact small-noise formula. **Result: passed.**
+
+## Choices I made, for review
+
+| # | Choice | Why |
 | --- | --- | --- |
-| full, mode 1, K = 8 | 0.125 | -0.760 |
-| full, mode 2, K = 8 | 0.125 | -0.758 |
-| full, mode 3, K = 64 | 0.0039 | -0.795 |
-| D1, mode 3, K = 24 | 0.0625 | -0.724 |
-
-Larger rates often got further in 3,000 steps (D1 at 0.5: -0.319) but failed the halving check,
-so they follow different trajectories. None of these runs had converged. Each rate was
-chosen at one K and one realization.
-
-### Pilot 3 (gamma = 0): passed
-`pilot3.json`: modes 1, 2 and 3 all reach mean log F > -0.5 at K = 1, 16 and 128 (769, 763, 765
-steps in modes 1 and 2; 221-222 in mode 3). No divergence. About 14% of targets are clipped,
-so the realized delta/tau is 1.81, not 2. Runs stop at the criterion, so this shows they are
-fit, not how far they could go.
-
-### Pilot 4 (Adam): Adam ahead everywhere at equal steps; needs a decision
-`pilot4.json`. Equal step budgets (10,000; 1,500 for D3), not convergence. Plain uses pilot
-2's single rate; Adam's column is the best of four rates, picked on this same result, so it
-is tuned more than plain gradient descent.
-
-| Setting | Plain | Best Adam (rate) | Other Adam rates |
-| --- | --- | --- | --- |
-| full, mode 1, K = 4 | -0.611 | -0.312 (0.01) | -0.313 to -0.324 |
-| full, mode 3, K = 256 | -0.793 | -0.321 (0.003) | -0.345, -0.352; at 0.03 it got stuck at -9.5 |
-| D3 noise, mode 2, K = 16 | -0.906 | -0.593 (0.03) | -0.606 to -0.725 |
-
-Adam passes the spec's 0.05 margin in all three settings, but plain gradient descent was still
-improving, slowly, so a converged comparison has not been made. Wall-clock time per step was
-the same. Plain gradient descent never reached -0.5 in mode 1 (K = 4) or mode 3 (K = 256); Adam
-did, in 150-1,729 and 1,364-2,597 steps (excluding the stuck run).
-
-D3: the training ESS stayed at 1.0 of S, so in 1,500 steps the noise had almost no effect on
-the fitness estimate.
-
-Mode 3 is fit at K = 256 with Adam, so capacity at these settings is above 256.
+| 1 | D1 layers recomputed within its 24 regulators | A layer is the longest path in the network being run |
+| 2 | Weights stored as (nodes, regulators), not (nodes, nodes) | Outputs regulate nothing |
+| 3 | Base seeds are multiples of 100 | Seed + offset cannot collide between runs |
+| 4 | D = 2, gamma = 0.5; K = 8 (modes 1, 2), 64 (mode 3), 24 (D1) in pilot 2 | Unknown capacity; a guess around the estimates |
+| 5 | Step sizes searched by halving, 3,000 steps each | Time |
+| 6 | Pilot 3 stops at log F = -0.5 | It only asks whether the criterion is reached |
+| 7 | Pilots save JSON summaries, not full run folders | The run logger is not written |
+| 8 | One seed per pilot | Pilots only set scales |
+| 9 | D1 network stored in `data/processed/d1/` | Same format |
+| 10 | Pilot 5: "typical" error = median over mutations | The spec does not define it; a mean would be dominated by mutations predicted to do almost nothing |
+| 11 | Pilot 2: the halving check is required, with a 10% tolerance | See pilot 2; the 10% is my choice |
+| 12 | Pilot 3 halves the step size if a run diverges | Not needed in the end |
+| 13 | Pilot 4: equal numbers of steps, K = 256 as "near capacity" | Time; capacity unknown, and 256 turned out to be fit by Adam |
