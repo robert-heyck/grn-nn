@@ -1,0 +1,281 @@
+# GRN as a Neural Network: Project Spec
+
+Nov 20, 2026 · @Robert
+
+## 1. Overview
+
+**What we are doing.** We take the transcriptional regulatory network of *E. coli* from RegulonDB, treat it as a sparse feedforward neural network, and train it on synthetic environments in two ways: gradient descent (the machine-learning way, all parameters updated at once) and a strong-selection weak-mutation (SSWM) evolutionary process (one mutation fixed at a time).
+
+**Why the analogy holds.** Each gene is a node. Its promoter sums signed, weighted inputs from the regulators bound to it and passes the sum through a saturating nonlinearity (transcription has a maximum rate). The weights and thresholds are tuned by an optimization process: evolution maximizing fitness, or training minimizing a loss. Our loss is the negative log-fitness.
+
+**Why E. coli.** Not to make E. coli-specific claims. RegulonDB gives a real regulatory architecture of realistic size and sparsity (about 240 TFs, thousands of genes, known activating/repressing signs, known environmental sensors), and that is well within what ML tools can train.
+
+**What makes this more than an ML exercise.** Machine learning emphasizes the performance of the fully trained model; an evolving population must also stay fit throughout adaptation. So in every comparison we track intermediate states (the fitness trajectory, how noise is used during training, the order of architectural changes) as well as final outcomes.
+
+**Status.** Every decision below is provisional to the extent that implementation turns up problems. Any change is recorded in the decision log at the end.
+
+## 2. Deliverables
+
+| # | Question | Update rule | Network | What we expect |
+| --- | --- | --- | --- | --- |
+| D1 | Does the update rule change the solution found? SSWM changes one parameter at a time, gradient descent all at once. This is an epistasis question: does the mutation scheme lead to different weights and internal strategies, or only change fine detail and speed? | 2 x 2: {gradient descent, SSWM} x {all environments per step, a random mini-batch per step} | Scaled-down dense network (about 1000 genes, about 17 regulators), noise-free | On average SSWM follows the same gradient flow as gradient descent (section 8), so outputs should agree. Differences should appear as different internal routes (different TFs carrying the same information, different weights), more so when many solutions exist (K below capacity). |
+| D2 | How many environments can the network fit at once (capacity K\*), as a function of how far the targets are from the network's original outputs, under three architecture modes? | Mini-batch gradient descent | Full pruned network | Capacity is finite only when the environment-specific shift exceeds the fitness tolerance; K\* is roughly set by output-gene in-degree (modes 1-2) or the number of signal-responsive TFs (mode 3); ordering mode 1 <= mode 2 < mode 3; nonlinear network far above the linear control. |
+| D3 | How does the network use evolvable noise during training, below and above capacity, compared with an identical noise-free network? | Mini-batch gradient descent | Full pruned network | Noise used transiently below capacity and persistently above it; TF-level (correlated) noise preferred over output-gene noise; mode 3 uses TF noise more; timing depends on how fast noise adapts relative to the weights, and the order of adaptation may change the final state. |
+| D4 | Does training on some environments generalize to held-out environments that share structure with them? | Mini-batch gradient descent | Full pruned network | Held-out signals close to training signals are partly predictable; distant ones are not. |
+
+**Architecture modes** (D2-D4): mode 1 = RegulonDB edges only, signs fixed; mode 2 = RegulonDB edges only, signs free (weights may cross zero); mode 3 = dense, any edge consistent with the feedforward order.
+
+**Out of scope:** recruiting new regulators. **Next-step extension for the write-up:** a recurrent network that keeps the feedback loops removed here (each phenotype a steady state of x = f(Wx + inputs), found by fixed-point iteration and trained by differentiating through the fixed point; brings convergence conditions, multiple stable states, oscillations).
+
+## 3. Notation
+
+| Symbol | Meaning |
+| --- | --- |
+| K | number of environments in a set |
+| N\_out | number of output genes (scored by fitness) |
+| s\_e | signal vector of environment e (enters sensing TFs and sigma factors) |
+| theta\_e | target expression of the output genes in environment e |
+| x, x^act | node value: log concentration (active log concentration for TFs), in units of the binding threshold |
+| h | a node's regulatory input; x = beta + log sigma(h) |
+| beta | log of maximal concentration over binding threshold, ln 10 |
+| w, b | edge weights and transcription biases; w-bar, b-bar = sensor weights and activity biases |
+| c | global initial weight scale (initial weight = sign x c) |
+| eta\_i, zeta\_i | transcription and activity noise (D3 only); sigma\_i = their standard deviations |
+| tau, tau\_g | per-gene standard deviation of the fitness Gaussian, tau = tau\_g sqrt(N\_out); tau\_g = 0.3 is the tolerated per-gene mismatch |
+| x0(s) | output of the untrained network for signal s |
+| delta, gamma | target knobs: total root-mean-square displacement from x0, and its environment-specific fraction |
+| d\_e | mismatch x\_e - theta\_e; dbar\_e = norm(d\_e) / sqrt(N\_out) |
+| K\* | capacity: largest K with mean log F > -1/2 |
+| n\_eff | number of signal-responsive TFs (downstream of at least one sensor) |
+| B | mini-batch size (environments per step) |
+| rho | relative learning rate of noise parameters vs structural parameters |
+| sigma\_m | SSWM mutation size |
+| p | progress = 1 - (mean log F) / (initial mean log F) |
+
+Note that sigma(.) is the logistic function, while sigma\_i and sigma\_m are standard deviations.
+
+## 4. Network construction (module: Data & network)
+
+**What RegulonDB provides** (version 12.2 or later; record the exact version): TF-target interactions with a sign (+, -, or dual) and an evidence level (weak, strong, confirmed); TF-effector relations (whether the effector activates or inactivates the TF); the gene(s) encoding each TF; sigma factors and the genes they transcribe. No interaction strengths and no expression levels.
+
+- **Nodes.** One node per gene (or per transcription unit if operons are collapsed). A TF and the gene encoding it are one integrated node. A TF made of two different proteins (e.g. IHF from ihfA and ihfB) takes its transcription from one designated subunit gene.
+- **Edges.** All evidence levels are kept. Dual-sign interactions get + or - at random once, then keep it.
+- **Sensing TFs.** TFs with an allosteric effector, two-component response regulators (input = phosphorylation), and TFs that sense directly (e.g. FNR, SoxR). Environmental signals enter only through these and the sigma factors.
+- **Sigma factors.** The six alternative sigma factors (sigma54, sigma38/S, sigma32, sigma28, sigma24/E, sigma19) are TF-like nodes, treated uniformly: a transcription term (their own gene, regulated by the TFs RegulonDB lists), an activity term driven by one dedicated signal component each (positive sign; stands for heat, envelope stress, stationary phase, etc.), and positive edges to every gene they transcribe. sigma70 stays implicit (absorbed into the biases). Stated simplifications: no competition among sigma factors for RNA polymerase; a sigma factor's contribution is added to the target gene's single input h even when the gene has several promoters.
+- **Feedforward ordering.** Remove self-loops, then a minimal set of edges that breaks the remaining cycles, removing weak-evidence edges first and keeping the regulation of the sigma factors intact (full priority rules: section 10). Report how many edges were removed. Fix the node ordering once and use it everywhere.
+- **Output genes.** Non-TF genes; they never have outgoing edges.
+- **Report when building:** the output-gene in-degree distribution (it bounds capacity in modes 1-2), n\_eff, and the number of edges removed.
+
+**Scaled-down network for D1.** The number of TFs in bacterial genomes grows roughly with the square of the number of genes (van Nimwegen, Trends Genet. 2003). With the constant fit to E. coli (240 TFs / 4748^2 genes = 1.1e-5, RegulonDB 12.2 counts), about 1000 genes gives about 11 TFs, plus the six sigma factors (about 17 regulators). Choose TFs first (high out-degree, including sensing TFs; these will mostly be global regulators such as CRP, FNR, IHF, Fis, ArcA, NarL, Lrp), then sample genes from their targets, and check that the degree distribution resembles the full network's. If run times require, the number of genes may be reduced further while keeping about 17 regulators (logged). Using a genome-level scaling law for a subnetwork's proportions is a modeling choice.
+
+## 5. Node model (module: Model core)
+
+Node values are log concentrations x, measured in units of the binding threshold (biases start at 0, i.e. every threshold is one unit). A gene with transcription rate r\_max sigma(h) and degradation rate gamma has steady state c = (r\_max / gamma) sigma(h), so
+
+```latex
+x = \beta + \log\sigma(h) = \beta - \mathrm{softplus}(-h), \qquad \beta = \log(r_{\max}/\gamma) = \ln 10
+```
+
+This is unbounded below (a repressed gene's log concentration falls linearly) and saturates at beta. The input h is linear in the regulators' log concentrations because a Hill function is a logistic function of log concentration (Bintu et al., Curr. Opin. Genet. Dev. 2005): the weight plays the role of an effective Hill coefficient, the bias the binding threshold, and repression is a negative weight. We use the standard summed form (one saturation per promoter).
+
+Each TF is one node combining its transcription and its activity (active = total made x fraction active, additive in log space):
+
+```latex
+x_i^{\mathrm{act}} = \beta + \log\sigma\Big(\sum_j w_{ij}\, x_j^{\mathrm{act}} + b_i + \eta_i\Big) + \log\sigma\Big(\sum_k \bar w_{ik}\, s_k + \bar b_i + \zeta_i\Big)
+```
+
+- Non-sensing TFs have no activity term. Output genes have the transcription term only. Downstream nodes see x^act.
+- **beta = ln 10 = 2.3** for all genes: a maximally expressed product sits 10 times above threshold. beta does not set the headroom for targets (x0 - beta = log sigma(h0) does not contain beta); together with c it sets each node's starting point on its sigmoid.
+- **Initialization:** weights = RegulonDB sign x c, with the same c for sensor links; all biases 0; no per-node rescaling. c is chosen by the pilot in section 10 (RegulonDB gives signs, not strengths, so the magnitude is our unit choice).
+- **Noise (D3 only):** transcription noise eta\_i on every node, activity noise zeta\_i on sensing TFs and sigma factors; Gaussian, mean zero, each with its own evolvable standard deviation, added before the nonlinearity. Trained as u = log sigma\_i (multiplicative steps, stays positive), clipped to \[1e-6, 10\], initial value 0.01.
+- **Implementation:** weights stored as dense matrices times a fixed 0/1 mask of allowed edges (the three modes differ only in the mask); the forward pass goes level by level through the hierarchy order, one masked matrix multiply per level.
+
+## 6. Fitness (module: Model core)
+
+One fitness function for every run: the overlap of the population's output distribution with an isotropic Gaussian fitness peak around the target (peak height 1), averaged in log over environments, which alternate over time:
+
+```latex
+F_e = \mathbb{E}_{\text{noise}}\left[\exp\left(-\frac{\lVert x_{\text{out}} - \theta_e\rVert^2}{2\tau^2}\right)\right], \qquad \log F = \frac{1}{K}\sum_{e=1}^{K}\log F_e, \qquad \text{loss} = -\log F
+```
+
+With no noise this is the squared-L2 loss, log F\_e = -norm(d\_e)^2 / (2 tau^2), so noisy and noise-free runs share one scale ("no noise" = all noise levels fixed at 0).
+
+**Width.** tau = tau\_g sqrt(N\_out) with tau\_g = 0.3, so that with no noise log F\_e = -dbar\_e^2 / (2 tau\_g^2): being fit means a root-mean-square mismatch per gene below 0.3 log units (a 35% expression change), whatever the network size. (The old rule tau = w / sqrt(N\_out) would tolerate only w / N\_out per gene, about 3e-4 for 1000 genes, too small to reach the nonlinearity.)
+
+**Estimator with noise.** Output genes regulate nothing, so once the upstream noise xi (all noise on TFs and sigma factors) is fixed, the output-gene noises are independent and the fitness factorizes over genes. Each output gene's noise is integrated exactly by Gauss-Hermite quadrature (Q = 20 points), giving phi\_g(h\_g); only xi is sampled (S = 64 draws):
+
+```latex
+\hat F_e = \frac{1}{S}\sum_{s=1}^{S}\prod_g \phi_g\big(h_g^{(s)}\big), \qquad \phi_g(h) = \int \mathcal{N}(\eta;0,\sigma_g^2)\,\exp\left(-\frac{(\beta + \log\sigma(h+\eta) - \theta_{e,g})^2}{2\tau^2}\right)d\eta
+```
+
+Computed in log space (log-sum-exp). Brute-force sampling of all noise has a variance that grows exponentially with N\_out; this removes that part exactly (by the law of total variance it can never be worse). The effective sample size, ESS = (sum\_s u\_s)^2 / sum\_s u\_s^2 with u\_s = prod\_g phi\_g, is monitored and S raised if ESS < S/4. Everything is differentiable (upstream noise written as sigma times a standard normal). Tests: zero noise equals the L2 formula; agreement with brute-force Monte Carlo on a tiny network; agreement with the Gaussian closed form at small noise.
+
+**Noise draws during training.** Fresh upstream draws every gradient step, independent for each environment, so the optimizer cannot fit particular draws (which would bias the evolved noise levels upward). A separate fixed evaluation set (S\_eval = 1024 draws per environment, drawn once per run, never used for gradients) is used for every logged and reported quantity.
+
+## 7. Environments (module: Environments & experiments)
+
+An environment is a pair (s\_e, theta\_e).
+
+**Signals.** One component per sensing-TF signal plus one per alternative sigma factor; each drawn from N(0,1) (a log concentration), then the vector normalized.
+
+**Targets.** Defined entirely in output space, with no reference to what network changes would be needed:
+
+```latex
+\theta_e = \min\Big(x^0(s_e) + \delta\big[\sqrt{1-\gamma}\;\hat v + \sqrt{\gamma}\;\varepsilon_e\big],\ \beta\Big)
+```
+
+- v-hat: random unit vector in output space, one per realization, shared by all environments (the common shift).
+- epsilon\_e: environment-specific part, a Gaussian process over signal space drawn independently for each output gene, with covariance (1/N\_out) exp(-norm(s\_e - s\_e')^2 / (2 l^2)), l = 0.5. Similar signals get similar targets; two random signals (about sqrt(2) apart) are nearly uncorrelated (correlation e^-4).
+- delta: total root-mean-square norm of the displacement theta\_e - x0(s\_e), so a typical gene moves by delta / sqrt(N\_out). gamma: fraction of the squared displacement that is environment-specific. Independent parts add in quadrature, so delta is the total distance for every gamma.
+- Targets above beta are clipped; record the realized delta, gamma and the clipped fraction.
+
+**Fit and capacity.** A network is fit to an environment set if the mean log F over the set exceeds -1/2. Capacity K\* is the largest K for which this holds. Secondary metric: the number of environments individually fit (log F\_e > -1/2).
+
+**What to expect.** The common shift can be absorbed by the output biases alone, so at gamma = 0 every mode should be fit for every K; this is the optimizer check. Ignoring the environment-specific part costs delta^2 gamma / (2 tau^2), so capacity is finite only when delta sqrt(gamma) > tau. For an output gene with k regulators, the output is a monotone function of a linear combination of k regulators plus a bias, so it can match at most k + 1 arbitrary environment-specific values; for random targets a least-squares fit keeps a fraction (k+1)/K of their squared size. Hence
+
+```latex
+\overline{\log F} \approx -\frac{\delta^2\gamma}{2\tau^2}\left(1 - \frac{k+1}{K}\right) \;\Rightarrow\; K^* \approx \frac{k+1}{1 - \tau^2/(\delta^2\gamma)}
+```
+
+with k the typical output-gene in-degree in modes 1-2, and roughly n\_eff in mode 3 (only signal-responsive TFs vary across environments). A linear network is limited to about d + 1 environments (d = number of signals); the nonlinearity raises this to about n\_eff + 1. These estimates ignore saturation, clipping and in-degree spread; they say where to look.
+
+**Design.** Nested environment sets (the first K entries of one master list per realization); 5 realizations of (v-hat, epsilon, signals) per setting, averaged with spread reported. Fix tau, sweep delta, report results against (delta / tau, gamma).
+
+## 8. Training (module: Model core)
+
+### Gradient descent
+
+- **Mini-batch, no momentum, everywhere.** Each step uses B = 16 environments drawn uniformly at random from the K, independently of previous steps (full batch when K <= 16). Biologically: a population meets a random sequence of environments, B per generation. The expected mini-batch gradient equals the full gradient, so the objective is unchanged.
+- **Learning rate.** The largest rate at which the evaluation loss decreases steadily, checked by halving it and confirming the trajectory (plotted against progress p) is unchanged.
+- **Convergence and stopping.** At a constant learning rate, mini-batch updates keep fluctuating around the optimum with parameter variance about lr x V / (2 lambda) (V = mini-batch gradient variance, lambda = curvature; Mandt, Hoffman & Blei, JMLR 2017). Procedure: run until the mean evaluation log F over consecutive windows of 500 steps improves by less than 1e-4 (plateau); record that value as the fluctuating-environment fitness; then halve the learning rate and wait for a new plateau, up to 4 halvings. Capacity and all endpoint comparisons use the final state. A maximum step count is a safeguard. The step-down is a measurement device, not a biological claim.
+- **Noise parameters (D3).** Relative learning rate rho = (step size for u = log sigma) / (step size for structural parameters), default 1, with D3 repeated at 0.1 and 10. Biologically rho is the ratio of mutational variance in noise levels to that in wiring (Lande equation), which is unknown; claims about noise use during adaptation are made only if they hold across all three values, otherwise reported as a function of rho.
+- **Adam pilot.** Adam (Kingma & Ba, ICLR 2015) is tried only as a pilot on three settings (mode 3 near capacity, mode 1 at moderate K, one D3 setting with noise). Switch, for the affected deliverable, only if Adam's final mean log F is better by more than 0.05 anywhere; consider switching if plain gradient descent needs more than 10 times the wall-clock time; otherwise keep plain gradient descent. D1 always uses plain gradient descent (Adam's per-parameter normalization and momentum have no SSWM counterpart).
+- **Precision.** float32 for gradient descent, float64 for SSWM (see the GPU note in section 11).
+
+### Architecture modes
+
+- **Mode 1:** weights updated as in mode 2, then any weight whose sign flipped is set to zero, w <- s max(s w, 0) (projected gradient descent), so the sign constraint is the only difference from mode 2. Applies to RegulonDB edges, sensor links and sigma factor edges; biases free; a clipped weight can grow back. The number of weights held at zero is logged.
+- **Mode 2:** weights unconstrained in sign.
+- **Mode 3:** no edge cost; mode 3 is the unconstrained reference. Every allowed weight becomes nonzero after the first step (its gradient is generically nonzero), so edge counts are not meaningful; only use is. An edge counts as absent if its magnitude is below 1% of c (this also applies to RegulonDB edges that shrink in modes 2-3). Use of new edges: main measure = ablation (set all new-edge weights to zero, report the drop in evaluation log F); also the share of total weight change on new edges and variation-weighted use, |w\_ij| x (std over environments of x\_j^act). The same ablation on the original edges measures reliance on old wiring.
+
+### SSWM (D1 only; adapted from two\_layer\_model.py)
+
+- **Mutations.** One parameter, chosen uniformly among all mutable parameters (edge weights in the mask, sensor weights, both bias types), changed by sigma\_m x N(0,1), with the same sigma\_m = 0.05 for all. Additive, so zero weights can become nonzero (a new edge) and signs can cross zero. Uniform choice and equal size make the mutational covariance proportional to the identity, matching plain gradient descent. Checked by a linearity pilot (section 10). No deletion mutations in the main runs.
+- **Step.** Draw 256 candidate mutations; of the beneficial ones, fix one with probability proportional to its gain in log F (Kimura fixation probability, about 2s). The gain is measured on all K environments (full-batch arm) or on the step's 16 (mini-batch arm). No deleterious fixation. No Gillespie clock (trajectories are compared by progress p).
+- **Stopping.** A step with no beneficial candidate counts as a plateau (in the mini-batch arm, after 10 consecutive such steps). Otherwise the same windowed rule as gradient descent over fixations; halve sigma\_m at each plateau up to 4 times; stop after the last; maximum fixation count as a safeguard.
+- **Why SSWM and gradient descent should agree on average.** For a mutation delta on parameter k with gradient g\_k, the gain is about g\_k delta and the fixation weight max(g\_k delta, 0), so the expected displacement per fixation is proportional to g\_k sigma\_m^2 / 2: SSWM moves along the gradient on average (the Lande equation, Evolution 1979). Differences come from one parameter changing at a time, finite steps, and fluctuations, which can carry SSWM to different members of a family of equally fit solutions.
+
+## 9. Experiments and measurements
+
+### D1: SSWM vs gradient descent
+
+- **Design:** the 2 x 2 arms, noise-free, at K = 0.5, 0.75 and 1.0 times the measured mode-3 capacity of the D1 network, delta / tau = 2, gamma = 0.5 (provisional). The near-capacity cases matter most biologically, since a genome's TF count is expected to have evolved to roughly match its environmental demands. Near capacity the set of solutions shrinks (as for the perceptron), so similar endpoints there would reflect the landscape rather than a lack of path dependence; the smaller K values test whether divergence grows with the solution set.
+- **Baselines:** 5 runs per arm (SSWM seeds; gradient descent from initializations perturbed by 1% of c; mini-batch arms with different batch sequences): 60 runs, 30 of them SSWM. Results are reported as between-method differences relative to within-method spread.
+- **Matched progress:** full snapshots when each run crosses p = 0.25, 0.5, 0.75, 0.9, and at the end.
+- **Metrics, for every pair of runs:**
+  - Function: per-gene root-mean-square output difference (units of tau\_g) on training signals and, more informatively, on held-out signals.
+  - Internal representation, from the TF activities over training and held-out signals: TF-by-TF correlation (TFs have fixed identities) and linear CKA (Kornblith et al., ICML 2019), which ignores which TF carries which information. A gap between them means the same information is carried by different TFs. Since each TF has a fixed biological identity, this is a meaningful outcome: populations from the same ancestor reaching the same phenotype by different regulatory routes (compare the gene- and pathway-level convergence in parallel E. coli lines, Tenaillon et al., Science 2012).
+  - Weights: distance from initialization and between runs (edge weights, sensor weights, biases separately); edge sets compared by the Jaccard index; sign flips; per-TF ablation importance compared by rank correlation.
+
+### D2: capacity
+
+- Sweep K (nested sets) for modes 1-3 over a grid of (delta / tau, gamma), 5 realizations each; report K\* and the number of individually fit environments.
+- Linear-activation control (prediction: K\* near d + 1 vs near n\_eff + 1) and n\_eff computed from the network.
+- Optimizer check at gamma = 0 (every mode fit for every K).
+- Robustness: a few points repeated at B = 4 and 64, and at a couple of values of tau\_g.
+
+### D3: noise
+
+- Evolvable noise vs the same network with noise fixed at zero, at K below, near and above K\*, at rho = 0.1, 1 and 10.
+- Track fitness, its running minimum, and noise levels by type (TF transcription, TF activity, output gene) over time.
+- **Why TF noise should help.** The K mismatch vectors span at most K of the N\_out gene directions. Noise confined to those directions gives the same benefit as isotropic noise at a fraction K / N\_out of the log-determinant cost, and TF noise is how the network produces confined noise (it reaches genes only through the TF-to-gene weights). Measure how well TF noise directions align with the residual mismatch; mode 3 should align better than modes 1-2.
+- **Path dependence.** TF noise reaches genes through the same weights that set the means, so the order in which structure and noise adapt (set by rho) may change the final state, not just the trajectory. Compare final states across rho: weights, the split of noise between TFs and output genes, and the alignment above.
+
+### D4: generalization
+
+- Fitness on held-out signals as a function of distance to the nearest training signal. Reference: the best possible prediction given the training targets (the Gaussian-process conditional mean plus the common shift).
+
+### Logging (all deliverables; defined once in the experiments module)
+
+- Scalars at every step (gradient descent) or fixation (SSWM): evaluation mean log F, its running minimum, progress p, number of individually fit environments, distance from initialization, sign flips, weights held at zero (mode 1), and for D3 summary noise levels.
+- Full parameter snapshots at the p checkpoints, about 20 log-spaced times, and the end.
+- Edge-use and ablation metrics computed from snapshots after the run.
+
+## 10. Open items and pilots
+
+**Open:**
+
+- Pruning priorities (to settle when the data are loaded): which edges to keep when breaking cycles or shrinking the network (weak-evidence edges removed first; keep the regulation of the sigma factors intact); genes with no regulators have constant output and probably should not be output genes; check the output-gene in-degree distribution. Expect new issues once the data are loaded.
+- The D2 grid of (delta / tau, gamma, K) and the D3 settings, after the pilots show the capacity scale.
+- Maximum step and fixation counts.
+
+**Pilots, before the main experiments:**
+
+1. Global weight scale c: for c in {1, 0.5, 0.2, 0.1, 0.05}, about 1000 signals; measure the saturated fraction (share of node-signal pairs with h > 3, where the slope of log sigma is below 0.05) and signal sensitivity (spread of x0\_g(s) across signals; number of signal-responsive TFs). Choose the largest c with saturated fraction below 10% and clearly nonzero sensitivity. Reason: too large a c saturates nodes and blocks signal flow, too small a c lets the signal fade with depth (Glorot & Bengio, AISTATS 2010).
+2. Learning-rate selection and the halving check.
+3. Optimizer check at gamma = 0.
+4. Adam pilot (section 8).
+5. SSWM linearity: for a few hundred random mutations at the start and near the end of a run, compare the actual change in log F with the gradient prediction; halve sigma\_m if they typically differ by more than 10%.
+6. SSWM speed and precision: float64 on CPU vs incremental float32 on GPU (computing each mutation's fitness change from only the genes it affects avoids subtracting two nearly equal totals).
+7. Estimator validation tests (section 6).
+
+## 11. Codebase and workflow
+
+- **Tools.** WSL2 in Visual Studio Code, with Claude Code working directly in the repository. PyTorch. Run locally first (Robert: NVIDIA GTX 16-series GPU via CUDA; one collaborator has a powerful PC); split sweeps across machines by config file; university cluster or UF HiPerGator only as a fallback. Note: consumer GTX GPUs run float64 far slower than float32 (pilot 6).
+- **Every function and non-obvious line is commented**, since the code will be turned in.
+- **Plan.** Robert builds the Data & network module and the Model core first, then hands off; collaborators build the experiments on top.
+- **GitHub repository** holds everything needed to reproduce and understand the results, but not bulky outputs: source code, tests, a YAML config for every planned run or sweep, the processed network file, docs (this spec as docs/SPEC.md, docs/DECISIONS.md, CLAUDE.md), small result summaries (CSV/JSON tables) and figures. A config in git plus its seed regenerates any raw output. Work on a branch per module; pull requests with one reviewer; a test for each interface.
+- **CLAUDE.md** at the repository root holds the conventions (units, array shapes, signs, seeding, how to run tests, how to copy runs to OneDrive, "do not change an interface without updating SPEC.md"). Claude Code reads it at the start of every session, which keeps everyone's sessions consistent.
+- **Run outputs.** Written to a local runs/ folder (excluded from git), one subfolder per run named by config hash + seed, containing the YAML config, scalar logs and snapshots. Finished runs are copied to a shared OneDrive folder with the same names: from WSL the synced OneDrive folder is at /mnt/c/Users/\<you>/OneDrive - \<University>/, so Claude Code can copy with cp or rsync. Never run simulations inside the OneDrive folder (slow, and sync conflicts with files still being written).
+
+```
+grn-nn/
+  CLAUDE.md, README.md
+  docs/            SPEC.md, DECISIONS.md
+  data/raw/        RegulonDB files of the version used (or a download script)
+  data/processed/  network file produced by the data module
+  src/grnnn/       network.py, model.py, fitness.py, train_gd.py, sswm.py, envs.py, metrics.py
+  configs/         one YAML per planned run or sweep
+  scripts/         run_sweep.py, summarize.py, make_figures.py
+  tests/
+  results/         summaries/ and figures/ (committed)
+  runs/            raw outputs (git-ignored)
+```
+
+| Module | Contents | Owner |
+| --- | --- | --- |
+| Data & network | RegulonDB parsing, pruning, acyclic ordering, sensor map, scaled-down D1 network | Robert |
+| Model core | forward pass, nonlinearity, noise, fitness estimators, gradient descent trainer, SSWM engine | Robert first, then shared |
+| Environments & experiments | environment generator, sweeps, metrics, logging, figures | collaborators |
+
+## Decision log
+
+| Date | Decision |
+| --- | --- |
+| 2026-11-20 | Log-sigmoid node model, summed input form; TF = one integrated node (transcription + activity) |
+| 2026-11-20 | One overlap fitness for all runs; zero-noise limit = L2 loss; tau = w / sqrt(N\_out), w = 0.3 default |
+| 2026-11-20 | Fit = mean log F over the environment set > -1/2; also count individually fit environments |
+| 2026-11-20 | Signals \~ N(0,1) per component, normalized; targets above beta clipped |
+| 2026-11-20 | Initial weights = sign x one global scale; biases 0 |
+| 2026-11-20 | No SSWM in D3; no new regulators; D4 (generalization) included |
+| 2026-11-20 | WSL + VS Code, GitHub, CLAUDE.md, all code commented; Model core includes optimizers |
+| 2026-11-21 | Environment targets: agnostic output-space construction (common shift + Gaussian-process variable part per gene, l = 0.5), reported in (delta, gamma); nested sets; 5 realizations; linear-activation control and n\_eff added to D2 |
+| 2026-11-22 | beta = ln 10; tau = tau\_g sqrt(N\_out) with tau\_g = 0.3 (replaces tau = w / sqrt(N\_out)); fix tau, sweep delta, report against delta / tau |
+| 2026-11-22 | Alternative sigma factors included as TF-like nodes with one dedicated signal each (sigma54 uniform); sigma70 implicit; recurrent network noted as a next-step extension |
+| 2026-11-22 | Keep all evidence levels (weak removed first when breaking cycles); global weight scale c chosen by a saturation / signal-sensitivity pilot, same c for sensor links |
+| 2026-11-22 | Noisy-fitness estimator: Gauss-Hermite quadrature (Q = 20) over output-gene noise, Monte Carlo (S = 64) over upstream noise, effective sample size monitored (raise S if ESS < S/4) |
+| 2026-11-22 | Fresh noise draws every gradient step (independent per environment); fixed evaluation set S\_eval = 1024 for all reported quantities; D1 noise-free |
+| 2026-11-22 | Noise parameterized as log sigma (clipped to \[1e-6, 10\], sigma\_0 = 0.01); relative learning rate rho = 1 default, D3 repeated at 0.1 and 10 |
+| 2026-11-22 | Mini-batch gradient descent, no momentum, everywhere; Adam only as a pilot comparison; D1 is a 2 x 2 design (gradient descent vs SSWM) x (full batch vs mini-batch); D3 includes path-dependence analysis across rho; learning-rate selection and precision settings accepted |
+| 2026-11-22 | Fixed batch size B = 16 environments per step (independent of K), checked at B = 4 and 64 |
+| 2026-11-22 | Stopping: windowed plateau rule (W = 500, threshold 1e-4), then up to 4 learning-rate halvings; K\* from the stepped-down state, constant-rate plateau also reported. SSWM analogue (shrinking mutation size) added to the shelved SSWM details |
+| 2026-11-22 | Mini-batches drawn independently each step (no epochs) |
+| 2026-11-22 | Adam pilot and switching criteria (Adam better by > 0.05 in final mean log F, or plain > 10x slower); D1 always plain gradient descent |
+| 2026-11-22 | Mode 3: no edge cost; edge absent if \|w\| < 1% of c; new-edge use measured by ablation (main), weight-change share and variation-weighted use |
+| 2026-11-22 | D1 metrics at three levels (label-aware vs label-free gap read as different regulatory routes to the same phenotype); 10-run baselines per arm; snapshots at progress p = 0.25, 0.5, 0.75, 0.9, end; logging scheme |
+| 2026-11-22 | D1 network: N\_g about 1000 (N\_TF about 11) plus six sigma factors; may shrink N\_g while keeping about 17 regulators. D1 main result near capacity, delta / tau = 2, gamma = 0.5 (provisional) |
+| 2026-11-22 | D1 at K = 0.5, 0.75, 1.0 x mode-3 capacity; baselines reduced to 5 runs per arm |
+| 2026-11-22 | PyTorch; masked dense weights, level-by-level forward pass; run locally first (cluster as fallback); raw outputs in runs/ + OneDrive; git holds code, configs, network file, docs, summaries, figures |
+| 2026-11-22 | SSWM mutations: additive Gaussian on one uniformly chosen parameter, same sigma\_m = 0.05 for all (linearity pilot), no deletion mutations in main D1 |
+| 2026-11-22 | SSWM step: 256 candidates, fix one beneficial with probability proportional to its gain, no beneficial = plateau, same stopping and step-down as gradient descent; no Gillespie clock |
+| 2026-11-22 | Mode 1 fixed signs enforced by clipping after each step (projected gradient descent); weights held at zero logged |

@@ -1,0 +1,20 @@
+# Raw run outputs: shared via OneDrive, never committed
+runs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Large tensors written outside runs/ by accident
+*.pt
+*.pth
+*.npz
+
+# Editors / OS
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,34 @@
+# Decision log
+
+One line per decision: date, decision (and reason where useful). Entries are never deleted; a later entry supersedes an earlier one. Keep in sync with docs/SPEC.md.
+
+| Date | Decision |
+| --- | --- |
+| 2026-11-20 | Log-sigmoid node model, summed input form; TF = one integrated node (transcription + activity) |
+| 2026-11-20 | One overlap fitness for all runs; zero-noise limit = L2 loss; tau = w / sqrt(N\_out), w = 0.3 default |
+| 2026-11-20 | Fit = mean log F over the environment set > -1/2; also count individually fit environments |
+| 2026-11-20 | Signals \~ N(0,1) per component, normalized; targets above beta clipped |
+| 2026-11-20 | Initial weights = sign x one global scale; biases 0 |
+| 2026-11-20 | No SSWM in D3; no new regulators; D4 (generalization) included |
+| 2026-11-20 | WSL + VS Code, GitHub, CLAUDE.md, all code commented; Model core includes optimizers |
+| 2026-11-21 | Environment targets: agnostic output-space construction (common shift + Gaussian-process variable part per gene, l = 0.5), reported in (delta, gamma); nested sets; 5 realizations; linear-activation control and n\_eff added to D2 |
+| 2026-11-22 | beta = ln 10; tau = tau\_g sqrt(N\_out) with tau\_g = 0.3 (replaces tau = w / sqrt(N\_out)); fix tau, sweep delta, report against delta / tau |
+| 2026-11-22 | Alternative sigma factors included as TF-like nodes with one dedicated signal each (sigma54 uniform); sigma70 implicit; recurrent network noted as a next-step extension |
+| 2026-11-22 | Keep all evidence levels (weak removed first when breaking cycles); global weight scale c chosen by a saturation / signal-sensitivity pilot, same c for sensor links |
+| 2026-11-22 | Noisy-fitness estimator: Gauss-Hermite quadrature (Q = 20) over output-gene noise, Monte Carlo (S = 64) over upstream noise, effective sample size monitored (raise S if ESS < S/4) |
+| 2026-11-22 | Fresh noise draws every gradient step (independent per environment); fixed evaluation set S\_eval = 1024 for all reported quantities; D1 noise-free |
+| 2026-11-22 | Noise parameterized as log sigma (clipped to \[1e-6, 10\], sigma\_0 = 0.01); relative learning rate rho = 1 default, D3 repeated at 0.1 and 10 |
+| 2026-11-22 | Mini-batch gradient descent, no momentum, everywhere; Adam only as a pilot comparison; D1 is a 2 x 2 design (gradient descent vs SSWM) x (full batch vs mini-batch); D3 includes path-dependence analysis across rho; learning-rate selection and precision settings accepted |
+| 2026-11-22 | Fixed batch size B = 16 environments per step (independent of K), checked at B = 4 and 64 |
+| 2026-11-22 | Stopping: windowed plateau rule (W = 500, threshold 1e-4), then up to 4 learning-rate halvings; K\* from the stepped-down state, constant-rate plateau also reported. SSWM analogue (shrinking mutation size) added to the shelved SSWM details |
+| 2026-11-22 | Mini-batches drawn independently each step (no epochs) |
+| 2026-11-22 | Adam pilot and switching criteria (Adam better by > 0.05 in final mean log F, or plain > 10x slower); D1 always plain gradient descent |
+| 2026-11-22 | Mode 3: no edge cost; edge absent if \|w\| < 1% of c; new-edge use measured by ablation (main), weight-change share and variation-weighted use |
+| 2026-11-22 | D1 metrics at three levels (label-aware vs label-free gap read as different regulatory routes to the same phenotype); 10-run baselines per arm; snapshots at progress p = 0.25, 0.5, 0.75, 0.9, end; logging scheme |
+| 2026-11-22 | D1 network: N\_g about 1000 (N\_TF about 11) plus six sigma factors; may shrink N\_g while keeping about 17 regulators. D1 main result near capacity, delta / tau = 2, gamma = 0.5 (provisional) |
+| 2026-11-22 | D1 at K = 0.5, 0.75, 1.0 x mode-3 capacity; baselines reduced to 5 runs per arm |
+| 2026-11-22 | PyTorch; masked dense weights, level-by-level forward pass; run locally first (cluster as fallback); raw outputs in runs/ + OneDrive; git holds code, configs, network file, docs, summaries, figures |
+| 2026-11-22 | SSWM mutations: additive Gaussian on one uniformly chosen parameter, same sigma\_m = 0.05 for all (linearity pilot), no deletion mutations in main D1 |
+| 2026-11-22 | SSWM step: 256 candidates, fix one beneficial with probability proportional to its gain, no beneficial = plateau, same stopping and step-down as gradient descent; no Gillespie clock |
+| 2026-11-22 | Mode 1 fixed signs enforced by clipping after each step (projected gradient descent); weights held at zero logged |
+| 2026-11-22 | D1 baselines: 5 runs per arm (supersedes the 10-run entry above) |
