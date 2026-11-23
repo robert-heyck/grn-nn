@@ -35,7 +35,7 @@ TF_ALIASES = {"RpoN": "sigma54"}
 SIGNS = {"+", "-", "-+"}  # activation, repression, dual
 CONFIDENCES = {"C", "S", "W", "?"}  # confirmed, strong, weak, unknown
 WEAK = {"W", "?"}  # "?" counts as weak (SPEC section 4)
-DUAL_SIGN_OFFSET = 0  # random stream offset, CLAUDE.md
+DUAL_SIGN_OFFSET, D1_OFFSET = 0, 8  # random stream offsets, CLAUDE.md
 
 
 def read_regulondb(path: Path) -> pd.DataFrame:
@@ -387,6 +387,57 @@ def build_network(raw_dir: Path, sensor_table: Path, seed: int = 0) -> dict:
         "output_in_degree": {str(k): int(v) for k, v in sorted(Counter(indegree).items())},
     }
     return {"nodes": nodes, "edges": kept, "removed": removed, "signals": signals, "sensors": sensors, "meta": meta}
+
+
+def build_d1(net: dict, n_tf: int = 18, n_out: int = 500, seed: int = 0) -> dict:
+    """Scaled-down D1 network (SPEC section 4) from a built or loaded full network.
+
+    Keeps the n_tf TFs with the most targets (ties alphabetical), all sigma factors, and
+    n_out output nodes sampled uniformly from those they regulate (stream offset 8). Layers
+    are recomputed within the subnetwork; signals that no kept node senses are dropped.
+    Returns the same kind of dict as build_network.
+    """
+    nodes, edges = net["nodes"], net["edges"]
+    kind = dict(zip(nodes["name"], nodes["kind"]))
+    n_targets = Counter(edges["regulator"])
+    tfs = sorted((v for v in kind if kind[v] == "tf"), key=lambda v: (-n_targets[v], v))[:n_tf]
+    regs = set(tfs) | {v for v in kind if kind[v] == "sigma"}
+    pool = sorted({t for r, t in zip(edges["regulator"], edges["target"]) if r in regs and kind[t] == "output"})
+    if len(pool) < n_out:
+        raise ValueError(f"only {len(pool)} output nodes are regulated, {n_out} requested")
+    chosen = set(np.random.default_rng(seed + D1_OFFSET).choice(pool, size=n_out, replace=False).tolist())
+    keep = regs | chosen
+    kept = edges[edges["regulator"].isin(regs) & edges["target"].isin(keep)]
+    graph = nx.DiGraph()
+    graph.add_nodes_from(keep)
+    graph.add_edges_from(zip(kept["regulator"], kept["target"]))
+    level = {}
+    for v in nx.lexicographical_topological_sort(graph):
+        level[v] = 1 + max((level[u] for u in graph.predecessors(v)), default=-1)
+    order = sorted(regs, key=lambda v: (level[v], v)) + sorted(chosen, key=lambda v: (level[v], v))
+    index = {v: k for k, v in enumerate(order)}
+    sub = nodes.set_index("name").loc[order].reset_index()
+    sub = sub.assign(index=range(len(order)), level=[level[v] for v in order])[["index", "name", "kind", "genes", "level"]]
+    kept = kept.assign(regulator_index=kept["regulator"].map(index), target_index=kept["target"].map(index))
+    kept = kept.sort_values(["target_index", "regulator_index"], ignore_index=True)
+    sensors = net["sensors"][net["sensors"]["node"].isin(regs)]
+    signals = net["signals"][net["signals"]["name"].isin(sensors["signal"])]
+    signals = signals.assign(index=range(len(signals))).reset_index(drop=True)
+    number = dict(zip(signals["name"], signals["index"]))
+    sensors = sensors.assign(signal_index=sensors["signal"].map(number), node_index=sensors["node"].map(index))
+    sensors = sensors.sort_values(["node_index", "signal_index"], ignore_index=True)
+    responsive = responsive_nodes(kept, set(sensors["node"]))
+    indegree = kept[kept["target"].isin(chosen)].groupby("target").size()
+    meta = {
+        "parent": net["meta"]["regulondb_release"], "seed": seed, "n_tf": n_tf, "n_sigma": len(regs) - n_tf,
+        "n_out": n_out, "n_output_pool": len(pool), "n_edges": len(kept), "n_signals": len(signals),
+        "n_sensing_nodes": int(sensors["node"].nunique()), "n_eff_tf_and_sigma": len(responsive & regs),
+        "n_out_responsive": len(responsive & chosen), "n_layers": int(max(level[v] for v in regs)) + 1,
+        "output_in_degree": {str(k): int(v) for k, v in sorted(Counter(indegree).items())},
+    }
+    removed = net["removed"][net["removed"]["regulator"].isin(regs) & net["removed"]["target"].isin(keep)]
+    return {"nodes": sub, "edges": kept, "removed": removed.reset_index(drop=True), "signals": signals,
+            "sensors": sensors, "meta": meta}
 
 
 # key in the network dict -> file name in data/processed

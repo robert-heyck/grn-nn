@@ -1,0 +1,22 @@
+index	name	kind
+0	2-C-methyl-D-erythritol-2,4-cyclodiphosphate	molecule
+1	Fe2+	molecule
+2	L-arginine	molecule
+3	L-leucine	molecule
+4	cyclic-AMP	molecule
+5	glutarate	molecule
+6	nitric oxide	molecule
+7	oxygen	molecule
+8	ppGpp	molecule
+9	β-D-fructofuranose 1-phosphate	molecule
+10	phosphorylation:ArcA	phosphorylation
+11	phosphorylation:CpxR	phosphorylation
+12	phosphorylation:NarL	phosphorylation
+13	phosphorylation:OmpR	phosphorylation
+14	phosphorylation:PhoP	phosphorylation
+15	sigma:sigma19	sigma
+16	sigma:sigma24	sigma
+17	sigma:sigma28	sigma
+18	sigma:sigma32	sigma
+19	sigma:sigma38	sigma
+20	sigma:sigma54	sigma

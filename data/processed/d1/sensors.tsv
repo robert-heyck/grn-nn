@@ -1,0 +1,22 @@
+node	signal	sign	kind	source	signal_index	node_index
+CRP	cyclic-AMP	1	molecule	RegulonDB 14.5.1	4	0
+NsrR	nitric oxide	-1	molecule	RegulonDB 14.5.1	6	1
+DksA	ppGpp	1	molecule	RegulonDB 14.5.1	8	2
+Fur	Fe2+	1	molecule	RegulonDB 14.5.1	1	3
+sigma19	sigma:sigma19	1	sigma	SPEC section 4	15	5
+FNR	oxygen	-1	molecule	PMID 9282732	7	6
+ArcA	phosphorylation:ArcA	1	phosphorylation	RegulonDB 14.5.1	10	8
+H-NS	2-C-methyl-D-erythritol-2,4-cyclodiphosphate	-1	molecule	RegulonDB 14.5.1	0	9
+NarL	phosphorylation:NarL	1	phosphorylation	RegulonDB 14.5.1	12	10
+ArgR	L-arginine	1	molecule	PMID 1640457	2	11
+sigma38	sigma:sigma38	1	sigma	SPEC section 4	19	12
+CpxR	phosphorylation:CpxR	1	phosphorylation	RegulonDB 14.5.1	11	13
+Lrp	L-leucine	1	molecule	RegulonDB 14.5.1	3	14
+sigma28	sigma:sigma28	1	sigma	SPEC section 4	17	15
+sigma54	sigma:sigma54	1	sigma	SPEC section 4	20	16
+sigma24	sigma:sigma24	1	sigma	SPEC section 4	16	18
+GlaR	glutarate	-1	molecule	RegulonDB 14.5.1	5	19
+OmpR	phosphorylation:OmpR	1	phosphorylation	PMID 2668953	13	20
+sigma32	sigma:sigma32	1	sigma	SPEC section 4	18	21
+Cra	β-D-fructofuranose 1-phosphate	1	molecule	RegulonDB 14.5.1	9	22
+PhoP	phosphorylation:PhoP	1	phosphorylation	RegulonDB 14.5.1	14	23

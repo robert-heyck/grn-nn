@@ -1,0 +1,216 @@
+"""Pilot runs (SPEC section 10). Usage: python scripts/pilots.py {1,2,3,5,6}.
+
+Results: results/summaries/pilots/pilot<k>.json. Choices made here are listed for review in
+docs/PILOT_LOG.md. Base seeds are multiples of 100 so that seed + offset never collides.
+"""
+
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from grnnn import envs, fitness, model, network, sswm, train_gd
+from grnnn.network import responsive_nodes
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "results/summaries/pilots"
+C = 0.7  # weight scale, decided 2026-11-23
+DEV = "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def save(k, data):
+    """Write one pilot's result."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / f"pilot{k}.json").write_text(json.dumps(data, indent=1) + "\n")
+
+
+def setup(which, mode, K, dt=2.0, gamma=0.5, seed=0, device=DEV, dtype=torch.float32):
+    """Network, initial parameters and environments. which: 'full' or 'd1'."""
+    net = network.load_network(ROOT / "data/processed" / ("d1" if which == "d1" else ""))
+    st = model.make_structure(net, mode, device, dtype)
+    p = model.init_params(st, C)
+    tau = fitness.tau(st.n_out)
+    sig = envs.make_signals(K, st.n_signals, seed)
+    s = torch.as_tensor(sig, device=device, dtype=dtype)
+    with torch.no_grad():
+        x0 = model.forward(p, st, s).double().cpu().numpy()
+    e = envs.make_environments(sig, x0, dt * tau, gamma, tau, seed)
+    return st, p, s, torch.as_tensor(e.theta, device=device, dtype=dtype), tau, e.info
+
+
+def pilot1():
+    """Weight scale c: saturation, sensitivity and lowest mean value, full network."""
+    net = network.load_network(ROOT / "data/processed")
+    st = model.make_structure(net, 1, "cpu", torch.float64)
+    names = net["nodes"]["name"].to_numpy()
+    resp = responsive_nodes(net["edges"], set(net["sensors"]["node"]))
+    r_out = np.array([n in resp for n in names[st.n_reg:]])
+    s = torch.as_tensor(envs.make_signals(1000, st.n_signals, 0), dtype=torch.float64)
+    rows = []
+    for c in (1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.2, 0.1, 0.05):
+        p = model.init_params(st, c)
+        x = model.regulators_forward(p, st, s)
+        h_reg = x @ p["W"][: st.n_reg].T  # transcription inputs of regulators (biases are 0)
+        h_out = model.output_inputs(p, st, x)
+        xo = model.outputs(h_out)
+        sd = xo.std(0).numpy()[r_out]
+        rows.append({"c": c, "saturated": float((torch.cat([h_reg, h_out], 1) > 3).double().mean()),
+                     "median_spread": float(np.median(sd)), "frac_spread_above_1e-3": float((sd > 1e-3).mean()),
+                     "lowest_mean_x": float(min(x.mean(0).min(), xo.mean(0).min())),
+                     "responsive_regulators_above_1e-3": int((x.std(0) > 1e-3).sum())})
+    save(1, rows)
+
+
+def window_rise(values, w=100):
+    """Largest relative rise of the loss between consecutive w-step window means."""
+    m = -np.array(values[: len(values) // w * w]).reshape(-1, w).mean(1)
+    return float((m[1:] / m[:-1] - 1).max())
+
+
+def fixed_lr(args, lr, mode, steps):
+    """Run at fixed lr; return log F values and distances from init at progress checkpoints."""
+    st, p, s, theta, tau, _ = args
+    marks, first = {}, []
+
+    def watch(step, value, q):
+        first.append(value)
+        prog = 1 - value / first[0]
+        for t in (0.1, 0.25, 0.4, 0.5, 0.75):
+            if prog >= t and t not in marks:
+                marks[t] = (step, {k: float((q[k] - p[k]).norm()) for k in q})
+
+    _, log = train_gd.train(p, st, s, theta, tau, lr, mode, 0, max_steps=steps, stop_rule=False, callback=watch)
+    return log["logF"], marks
+
+
+def pilot2(steps=3000):
+    """Largest steady learning rate per setting, with the halving check."""
+    res = []
+    for which, mode, K, top in (("full", 1, 8, 2.0), ("full", 2, 8, 2.0), ("full", 3, 64, 0.0625), ("d1", 3, 24, 1.0)):
+        args = setup(which, mode, K)
+        entry = {"network": which, "mode": mode, "K": K, "info": args[-1], "tried": []}
+        lr, good = top, None
+        for _ in range(14):
+            t = time.time()
+            try:
+                v, marks = fixed_lr(args, lr, mode, steps)
+                rise = window_rise(v)
+            except FloatingPointError:
+                v, marks, rise = [float("nan")], {}, float("inf")
+            row = {"lr": lr, "window_rise": rise, "final": v[-1], "seconds": time.time() - t,
+                   "max_single_step_drop": float(max((a - b for a, b in zip(v, v[1:])), default=float("nan"))),
+                   "marks": {str(k): m for k, m in marks.items()}}
+            entry["tried"].append(row)
+            print(which, mode, K, "lr", lr, "rise", rise, "final", v[-1], flush=True)
+            if good is not None:
+                break  # this was the halved run
+            if rise <= 0.01:
+                good = row
+            lr /= 2
+        entry["chosen_lr"] = None if good is None else good["lr"]
+        if good is not None:
+            half = entry["tried"][-1]["marks"]
+            entry["halving_check"] = {
+                k: {n: half[k][1][n] / max(d, 1e-12) for n, d in m[1].items()}
+                for k, m in good["marks"].items() if k in half}
+        res.append(entry)
+        save(2, res)
+
+
+def pilot3():
+    """gamma = 0: every mode should be fit for every K."""
+    lrs = {(r["network"], r["mode"]): r["chosen_lr"] for r in json.loads((OUT / "pilot2.json").read_text())}
+    res = []
+    for mode in (1, 2, 3):
+        lr = lrs[("full", mode)]
+        if lr is None:
+            res.append({"mode": mode, "skipped": "no steady learning rate in pilot 2"})
+            continue
+        for K in (1, 16, 128):
+            st, p, s, theta, tau, info = setup("full", mode, K, gamma=0.0)
+            t = time.time()
+            _, log = train_gd.train(p, st, s, theta, tau, lr, mode, 0, target=-0.5)
+            res.append({"mode": mode, "K": K, "lr": lr, "final": log["final"], "reason": log["reason"],
+                        "steps": len(log["logF"]), "seconds": time.time() - t, "info": info})
+            print(res[-1], flush=True)
+            save(3, res)
+
+
+def linearity(run, n=600):
+    """Actual vs gradient-predicted gain for n random mutations of an SSWM state."""
+    q = {k: v.clone().requires_grad_(True) for k, v in run.p.items()}
+    fitness.log_fitness(model.forward(q, run.st, run.s), run.theta, run.tau).mean().backward()
+    rows, size = [], []
+    while len(rows) * run.n < n:
+        a, b = run.propose()
+        rows.append(a)
+        size.append(b)
+    rows, size = torch.cat(rows), torch.cat(size)
+    actual = run.gains(rows, size)
+    grad = [q[("W", "b", "W_bar", "b_bar")[k]].grad[(i, j) if k in (0, 2) else i] for k, i, j in rows.tolist()]
+    pred = torch.stack(grad) * size
+    reg = ~((rows[:, 0] <= 1) & (rows[:, 1] >= run.st.n_reg))
+    err = ((actual - pred).abs() / pred.abs().clamp(min=1e-300)).numpy()
+    out = {"n": len(rows), "logF": run.log_f(), "median_error": float(np.median(err)),
+           "frac_above_10pct": float((err > 0.1).mean())}
+    for name, m in (("output", ~reg), ("regulator", reg)):
+        m = m.numpy()
+        out[name] = {"n": int(m.sum()), "median_error": float(np.median(err[m])) if m.any() else None,
+                     "median_abs_gain": float(actual.abs().numpy()[m].mean()) if m.any() else None}
+    return out
+
+
+def pilot5(seconds=2400):
+    """SSWM linearity on D1 (float64, CPU), at the start and late in a run."""
+    st, p, s, theta, tau, info = setup("d1", 3, 24, device="cpu", dtype=torch.float64)
+    res = {"info": info}
+    for sm in (0.05, 0.025):
+        res[f"start_sigma_{sm}"] = linearity(sswm.SSWM({k: v.clone() for k, v in p.items()}, st, s, theta, tau, 0, sm))
+    run = sswm.SSWM({k: v.clone() for k, v in p.items()}, st, s, theta, tau, 0)
+    res["n_parameters"] = len(run.catalogue)
+    t, f, fixed, curve = time.time(), run.log_f(), 0, []
+    while time.time() - t < seconds:
+        fixed += run.step()
+        if fixed % 500 == 0:
+            curve.append((fixed, time.time() - t, run.log_f()))
+    res |= {"logF_start": f, "fixations": fixed, "seconds": time.time() - t, "logF_end": run.log_f(),
+            "progress": 1 - run.log_f() / f, "curve": curve[:: max(1, len(curve) // 60)]}
+    for sm in (0.05, 0.025):
+        run.sigma_m = sm
+        res[f"late_sigma_{sm}"] = linearity(run)
+    save(5, res)
+    print({k: v for k, v in res.items() if k != "curve"}, flush=True)
+
+
+def pilot6():
+    """SSWM speed and precision: gains in float32/64 on CPU and GPU against float64 CPU."""
+    res = []
+    ref = None
+    for device, dtype in (("cpu", torch.float64), ("cpu", torch.float32), (DEV, torch.float32), (DEV, torch.float64)):
+        st, p, s, theta, tau, _ = setup("d1", 3, 24, device=device, dtype=dtype)
+        run = sswm.SSWM(p, st, s, theta, tau, 0)
+        torch.manual_seed(0)
+        gen = torch.Generator().manual_seed(1)
+        pick = torch.randint(len(run.catalogue), (256,), generator=gen)
+        size = (0.05 * torch.randn(256, generator=gen, dtype=torch.float64)).to(dtype)
+        g = run.gains(run.catalogue[pick], size).double().cpu()
+        ref = g if ref is None else ref
+        err = (g - ref).abs() / ref.abs()
+        for _ in range(5):
+            run.step()
+        t = time.time()
+        for _ in range(100):
+            run.step()
+        res.append({"device": device, "dtype": str(dtype), "ms_per_step": (time.time() - t) * 10,
+                    "median_rel_error": float(err.median()), "max_rel_error": float(err.max()),
+                    "sign_errors": int(((g > 0) != (ref > 0)).sum())})
+        print(res[-1], flush=True)
+    save(6, res)
+
+
+if __name__ == "__main__":
+    globals()[f"pilot{sys.argv[1]}"]()
