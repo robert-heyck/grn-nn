@@ -36,3 +36,14 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-22 | gamma reserved for the environment-specific fraction; degradation rate renamed Gamma, to remove a symbol clash (Robert) |
 | 2026-11-22 | Dual-sign draws use base seed 0 once, when the network file is built, so the initial network is fixed for all runs; processed network file stored as TSV plus JSON so it can be committed (Robert) |
 | 2026-11-22 | Output genes merged into one node if they share an operon and have identical regulators, signs (dual as its own category) and sigma factors, because they are identical in the model; TFs and sigma factors never merged; a merged group has one target and counts once in N\_out; dual signs drawn once per group after merging; D1's about 1000 genes counted before merging (Robert) |
+| 2026-11-22 | RegulonDB release 14.5.1 used, raw files committed unmodified in data/raw (Robert) |
+| 2026-11-22 | Regulators = TFs in TFSet plus the six alternative sigma factors; small RNAs, ppGpp and other regulatory proteins excluded because they mostly act after transcription or have no coding gene (Robert) |
+| 2026-11-22 | Unsigned TF edges (20) dropped because the model needs a sign; confidence ? treated as weak when breaking cycles (Robert) |
+| 2026-11-22 | Regulation between alternative sigma factors included, subject to cycle breaking, self-loops removed (Robert) |
+| 2026-11-22 | Every TFSet entry is its own node, including complexes sharing a gene; designated subunit = the gene with the most regulators; non-designated subunit genes dropped unless they encode another TF (Robert) |
+| 2026-11-22 | One sigma54 node with its sigma factor edges plus RpoN's six repressive TF edges, to keep all data without duplicating sigma54 (Robert) |
+| 2026-11-22 | Cycle breaking: fewest edges into sigma factors, then fewest edges in total, then fewest strong or confirmed edges; closest to the minimal set the spec asks for (Robert) |
+| 2026-11-22 | Unregulated output genes excluded because their output cannot vary across environments; re-running mode 3 with them included is shelved for later (Robert) |
+| 2026-11-23 | One signal per effector molecule, shared by the TFs sensing it, because it is more realistic; linear-control prediction becomes min(d, number of sensing nodes) + 1 (Robert) |
+| 2026-11-23 | Missing sensors added only if well established and easily cited (no exhaustive literature search); other TFs without a recorded signal have no activity term; each phosphorylation-activated TF has its own signal (Robert) |
+| 2026-11-23 | Sensor signs from RegulonDB; only shared molecules checked, because signals are symmetric and only relative signs matter; ZntR, NikR and CueR (both signs listed) set positive, as are MetJ and MntR, where the sign is immaterial (Robert) |
