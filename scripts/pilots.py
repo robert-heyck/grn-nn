@@ -1,4 +1,4 @@
-"""Pilot runs (SPEC section 10). Usage: python scripts/pilots.py {1,2,3,5,6}.
+"""Pilot runs (SPEC section 10). Usage: python scripts/pilots.py {1,2,3,4,5,5b,6}.
 
 Results: results/summaries/pilots/pilot<k>.json. Choices made here are listed for review in
 docs/PILOT_LOG.md. Base seeds are multiples of 100 so that seed + offset never collides.
@@ -247,6 +247,48 @@ def pilot6():
                     "sign_errors": int(((g > 0) != (ref > 0)).sum())})
         print(res[-1], flush=True)
     save(6, res)
+
+
+def pilot4(steps=10000):
+    """Adam vs plain gradient descent at an equal step budget (SPEC section 8).
+
+    Settings: mode 3 (K = 256), mode 1 (K = 4), and one noisy D3 setting (mode 2, K = 16,
+    1500 steps). Plain uses pilot 2's rate; Adam's best of four rates.
+    """
+    lrs = {(r["network"], r["mode"]): r["chosen_lr"] for r in json.loads((OUT / "pilot2.json").read_text())}
+    res = []
+
+    def attempt(label, opt, lr, fn):
+        t = time.time()
+        try:
+            out = fn()
+        except (FloatingPointError, torch.cuda.OutOfMemoryError) as err:
+            out = {"error": f"{type(err).__name__}: {err}"[:200]}
+            torch.cuda.empty_cache()
+        res.append({"setting": label, "optimizer": opt, "lr": lr, "seconds": time.time() - t} | out)
+        print(res[-1], flush=True)
+        save(4, res)
+
+    for mode, K in ((1, 4), (3, 256)):
+        st, p, s, theta, tau, info = setup("full", mode, K)
+        for opt, lr in [("sgd", lrs[("full", mode)])] + [("adam", v) for v in (1e-3, 3e-3, 1e-2, 3e-2)]:
+            def run(opt=opt, lr=lr):
+                _, log = train_gd.train(p, st, s, theta, tau, lr, mode, 0, max_steps=steps, stop_rule=False,
+                                        optimizer=opt, record_every=1)
+                v = log["logF"]
+                return {"final": log["final"], "best": max(v), "info": info,
+                        "steps_to_-0.5": next((i for i, x in enumerate(v) if x > -0.5), None),
+                        "curve": v[:: steps // 20]}
+            if lr is not None:
+                attempt(f"mode{mode}_K{K}", opt, lr, run)
+    st, p, s, theta, tau, info = setup("full", 2, 16)
+    p = model.init_params(st, C, noise=True)
+    for opt, lr in [("sgd", lrs[("full", 2)])] + [("adam", v) for v in (1e-3, 3e-3, 1e-2, 3e-2)]:
+        def run(opt=opt, lr=lr):
+            _, log = train_gd.train_noisy(p, st, s, theta, tau, lr, 2, 0, optimizer=opt)
+            return {"final": log["eval"][-1][1], "eval": log["eval"], "train_ess_min": log["train_ess_min"], "info": info}
+        if lr is not None:
+            attempt("D3_mode2_K16", opt, lr, run)
 
 
 if __name__ == "__main__":

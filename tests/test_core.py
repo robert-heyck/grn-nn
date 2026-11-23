@@ -243,3 +243,29 @@ def test_d1_network():
     pairs = lambda t: set(zip(t["regulator"], t["target"], t["sign"]))
     assert pairs(want) == pairs(d1["edges"])
     assert set(d1["nodes"][d1["nodes"]["kind"] == "output"]["name"]) <= set(d1["edges"]["target"])
+
+
+# ---- noisy training ----
+def test_train_noisy_small(tiny):
+    """Improves the fixed-set fitness, is reproducible, and does not modify its input."""
+    st, p, s = tiny
+    p = p | {"u_eta": torch.full((7,), math.log(0.01), dtype=F64), "u_zeta": torch.full((3,), math.log(0.01), dtype=F64)}
+    theta = model.forward(p, st, s) - 0.5
+    run = lambda: train_gd.train_noisy(p, st, s, theta, 0.6, 0.05, 3, 0, S=16, steps=60, eval_every=60)
+    (q, log), (q2, _) = run(), run()
+    assert log["eval"][-1][1] > log["eval"][0][1] and 0 < log["train_ess_min"] <= 1 + 1e-9
+    assert all(torch.equal(q[k], q2[k]) for k in q)
+    assert float(p["u_eta"][0]) == math.log(0.01)
+
+
+def test_evaluate_noisy_matches_estimator(tiny):
+    """Chunked evaluation equals one direct call on the same draws."""
+    st, p, s = tiny
+    p = p | {"u_eta": torch.full((7,), math.log(0.3), dtype=F64), "u_zeta": torch.full((3,), math.log(0.3), dtype=F64)}
+    theta = model.forward(p, st, s) + 0.2
+    gen = torch.Generator().manual_seed(train_gd.EVAL_NOISE_OFFSET)
+    z = [[torch.randn(5, 32, 3, generator=gen, dtype=F64) for _ in range(2)] for _ in range(2)]
+    ze, zz = (torch.cat([z[0][k], z[1][k]], 1) for k in (0, 1))
+    want = fitness.noisy_log_fitness(p, st, s, theta, 0.6, ze, zz)[0].mean()
+    got, _ = train_gd.evaluate_noisy(p, st, s, theta, 0.6, 0, S_eval=64, chunk=32)
+    assert abs(got - float(want)) < 1e-12

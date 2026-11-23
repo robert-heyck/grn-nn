@@ -100,3 +100,62 @@ def train(p, st, s, theta, tau, lr, mode, seed, batch=16, max_steps=20000, halvi
     final = {k: v.detach() for k, v in p.items()}
     log["final"] = evaluate(final, st, s, theta, tau)
     return final, log
+
+
+TRAIN_NOISE_OFFSET, EVAL_NOISE_OFFSET = 4, 5  # random streams, CLAUDE.md
+
+
+def evaluate_noisy(p, st, s, theta, tau, seed, S_eval=1024, chunk=64) -> tuple:
+    """Mean noisy log F on a fixed evaluation set, (value, smallest ESS / S_eval).
+
+    The S_eval draws per environment depend only on the seed, so every call uses the same
+    ones; they are processed in chunks to limit memory (SPEC section 6).
+    """
+    from .fitness import log_phi, sigmas
+    from .model import output_inputs, regulators_forward
+
+    gen, R, parts = torch.Generator().manual_seed(seed + EVAL_NOISE_OFFSET), st.n_reg, []
+    with torch.no_grad():
+        for _ in range(S_eval // chunk):
+            ze, zz = (torch.randn(len(s), chunk, R, generator=gen, dtype=s.dtype).to(s.device) for _ in range(2))
+            x = regulators_forward(p, st, s, sigmas(p["u_eta"][:R]) * ze, sigmas(p["u_zeta"]) * zz)
+            parts.append(log_phi(output_inputs(p, st, x), theta, sigmas(p["u_eta"][R:]), tau).sum(-1))
+        u = torch.cat(parts, 1)
+        value = torch.logsumexp(u, 1) - torch.log(torch.tensor(float(u.shape[1])))
+        ess = torch.exp(2 * torch.logsumexp(u, 1) - torch.logsumexp(2 * u, 1)) / u.shape[1]
+    return float(value.mean()), float(ess.min())
+
+
+def train_noisy(p, st, s, theta, tau, lr, mode, seed, rho=1.0, S=64, batch=16, steps=1500,
+                optimizer="sgd", eval_every=100) -> tuple:
+    """Gradient descent with evolvable noise, fixed number of steps (SPEC sections 6 and 8).
+
+    Args as in train; p must contain u_eta, u_zeta; rho: relative rate of noise parameters;
+        S: upstream draws per environment, fresh every step.
+    Returns: (final parameters, log) with 'eval' rows (step, mean log F, min ESS fraction)
+        and 'train_ess_min', the smallest training ESS / S seen.
+    """
+    from .fitness import noisy_log_fitness
+
+    p = {k: v.detach().clone().requires_grad_(True) for k, v in p.items()}
+    noise = [p["u_eta"], p["u_zeta"]]
+    groups = [{"params": [p[k] for k in STRUCTURAL], "lr": lr}, {"params": noise, "lr": rho * lr}]
+    opt = {"sgd": torch.optim.SGD, "adam": torch.optim.Adam}[optimizer](groups, lr=lr)
+    g_batch = torch.Generator().manual_seed(seed + BATCH_OFFSET)
+    g_noise = torch.Generator(device=s.device).manual_seed(seed + TRAIN_NOISE_OFFSET)
+    K, log = len(s), {"eval": [], "train_ess_min": 1.0}
+    for step in range(steps + 1):
+        if step % eval_every == 0:
+            log["eval"].append((step, *evaluate_noisy(p, st, s, theta, tau, seed)))
+        if step == steps:
+            break
+        i = torch.arange(K) if K <= batch else torch.randperm(K, generator=g_batch)[:batch]
+        i = i.to(s.device)
+        z = [torch.randn(len(i), S, st.n_reg, generator=g_noise, device=s.device, dtype=s.dtype) for _ in range(2)]
+        log_f, ess = noisy_log_fitness(p, st, s[i], theta[i], tau, *z)
+        log["train_ess_min"] = min(log["train_ess_min"], float(ess.min()) / S)
+        opt.zero_grad(set_to_none=True)
+        (-log_f.mean()).backward()
+        opt.step()
+        project(p, st, mode)
+    return {k: v.detach() for k, v in p.items()}, log

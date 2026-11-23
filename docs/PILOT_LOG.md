@@ -24,6 +24,7 @@ and NOT decisions: DECISIONS.md and SPEC.md are unchanged by them unless approve
 | 10 | "Typically differ by more than 10%" in pilot 5 read as median relative error | The spec does not define "typically" | Also reported: fraction above 10% |
 | 11 | Learning rates must pass the halving check: distance moved in W and b at matched progress within 10% of the half-rate run, at two or more checkpoints | The 100-step rule alone let through rates that blew up inside the first window (one step lost 44 in log F) | `agrees` in `scripts/pilots.py` |
 | 12 | Pilot 3 halves the rate (up to 5 times) and records it if a run diverges | One rate per mode may not suit every K | `pilot3` |
+| 13 | Pilot 4 compares at equal step budgets (10,000; 1,500 with noise), not at convergence; mode 3 uses K = 256 as a stand-in for "near capacity"; the D3 setting is mode 2, K = 16 | Runs did not converge in the available time and capacity is not measured yet | `pilot4` |
 
 ## Results
 
@@ -45,3 +46,23 @@ lowest is -6.0, below the -5 rule.
 ### Targets
 At delta/tau = 2, gamma = 0.5, about 14% of targets are clipped and the realized
 delta^2 gamma / tau^2 is about 1.6, not 2.
+
+### Pilot 5 (SSWM linearity): passes early, FAILS late; needs a decision
+D1, mode 3, K = 24, delta/tau = 2, gamma = 0.5 (`pilot5.json`, `pilot5b.json`). Median
+relative error between actual and predicted gain, sigma_m = 0.05 / 0.025 / 0.0125:
+
+| progress p | fixations | median error | share of mutations that are beneficial (0.05) |
+| --- | --- | --- | --- |
+| 0 | 0 | 0.024 / 0.014 / 0.007 | 46% |
+| 0.25 | 1,096 | 0.036 / 0.021 / 0.009 | 49% |
+| 0.50 | 3,598 | 0.17 / 0.08 / 0.05 | 40% |
+| 0.75 | 49,815 | 0.93 / 0.46 / 0.23 | 27% |
+| 0.90 | 115,963 | 1.92 / 0.93 / 0.48 | 15% |
+
+The 10% rule holds to about p = 0.25-0.5 only. Later gradients shrink, so curvature
+dominates and halving sigma_m once does not help. 40 minutes gave 286,472 fixations,
+reaching mean log F = -0.055, still improving, so D1 mode-3 capacity exceeds 24.
+
+### Pilot 2, first pass: INVALID
+Kept as `pilot2_firstpass_invalid.json`. Rates passed the 100-step rule but failed the halving
+check, and pilot 3 diverged with one of them. Do not use.
