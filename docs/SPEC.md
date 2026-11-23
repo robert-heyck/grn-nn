@@ -43,6 +43,7 @@ Nov 20, 2026 · @Robert
 | eta\_i, zeta\_i | transcription and activity noise (D3 only); sigma\_i = their standard deviations |
 | tau, tau\_g | per-gene standard deviation of the fitness Gaussian, tau = tau\_g sqrt(N\_out); tau\_g = 0.3 is the tolerated per-gene mismatch |
 | x0(s) | output of the untrained network for signal s |
+| Gamma | degradation rate (section 5 only; not the target knob gamma) |
 | delta, gamma | target knobs: total root-mean-square displacement from x0, and its environment-specific fraction |
 | d\_e | mismatch x\_e - theta\_e; dbar\_e = norm(d\_e) / sqrt(N\_out) |
 | K\* | capacity: largest K with mean log F > -1/2 |
@@ -59,7 +60,7 @@ Note that sigma(.) is the logistic function, while sigma\_i and sigma\_m are sta
 **What RegulonDB provides** (version 12.2 or later; record the exact version): TF-target interactions with a sign (+, -, or dual) and an evidence level (weak, strong, confirmed); TF-effector relations (whether the effector activates or inactivates the TF); the gene(s) encoding each TF; sigma factors and the genes they transcribe. No interaction strengths and no expression levels.
 
 - **Nodes.** One node per gene (or per transcription unit if operons are collapsed). A TF and the gene encoding it are one integrated node. A TF made of two different proteins (e.g. IHF from ihfA and ihfB) takes its transcription from one designated subunit gene.
-- **Edges.** All evidence levels are kept. Dual-sign interactions get + or - at random once, then keep it.
+- **Edges.** All evidence levels are kept. Dual-sign interactions get + or - at random once, then keep it (base seed 0; drawn a single time when the network file is built, so every run uses the same initial network). The processed network file is plain text (TSV tables plus JSON metadata), committed to git.
 - **Sensing TFs.** TFs with an allosteric effector, two-component response regulators (input = phosphorylation), and TFs that sense directly (e.g. FNR, SoxR). Environmental signals enter only through these and the sigma factors.
 - **Sigma factors.** The six alternative sigma factors (sigma54, sigma38/S, sigma32, sigma28, sigma24/E, sigma19) are TF-like nodes, treated uniformly: a transcription term (their own gene, regulated by the TFs RegulonDB lists), an activity term driven by one dedicated signal component each (positive sign; stands for heat, envelope stress, stationary phase, etc.), and positive edges to every gene they transcribe. sigma70 stays implicit (absorbed into the biases). Stated simplifications: no competition among sigma factors for RNA polymerase; a sigma factor's contribution is added to the target gene's single input h even when the gene has several promoters.
 - **Feedforward ordering.** Remove self-loops, then a minimal set of edges that breaks the remaining cycles, removing weak-evidence edges first and keeping the regulation of the sigma factors intact (full priority rules: section 10). Report how many edges were removed. Fix the node ordering once and use it everywhere.
@@ -70,10 +71,10 @@ Note that sigma(.) is the logistic function, while sigma\_i and sigma\_m are sta
 
 ## 5. Node model (module: Model core)
 
-Node values are log concentrations x, measured in units of the binding threshold (biases start at 0, i.e. every threshold is one unit). A gene with transcription rate r\_max sigma(h) and degradation rate gamma has steady state c = (r\_max / gamma) sigma(h), so
+Node values are log concentrations x, measured in units of the binding threshold (biases start at 0, i.e. every threshold is one unit). A gene with transcription rate r\_max sigma(h) and degradation rate Gamma has steady state c = (r\_max / Gamma) sigma(h), so
 
 ```latex
-x = \beta + \log\sigma(h) = \beta - \mathrm{softplus}(-h), \qquad \beta = \log(r_{\max}/\gamma) = \ln 10
+x = \beta + \log\sigma(h) = \beta - \mathrm{softplus}(-h), \qquad \beta = \log(r_{\max}/\Gamma) = \ln 10
 ```
 
 This is unbounded below (a repressed gene's log concentration falls linearly) and saturates at beta. The input h is linear in the regulators' log concentrations because a Hill function is a logistic function of log concentration (Bintu et al., Curr. Opin. Genet. Dev. 2005): the weight plays the role of an effective Hill coefficient, the bias the binding threshold, and repression is a negative weight. We use the standard summed form (one saturation per promoter).
@@ -137,7 +138,9 @@ An environment is a pair (s\_e, theta\_e).
 \overline{\log F} \approx -\frac{\delta^2\gamma}{2\tau^2}\left(1 - \frac{k+1}{K}\right) \;\Rightarrow\; K^* \approx \frac{k+1}{1 - \tau^2/(\delta^2\gamma)}
 ```
 
-with k the typical output-gene in-degree in modes 1-2, and roughly n\_eff in mode 3 (only signal-responsive TFs vary across environments). A linear network is limited to about d + 1 environments (d = number of signals); the nonlinearity raises this to about n\_eff + 1. These estimates ignore saturation, clipping and in-degree spread; they say where to look.
+with k the typical output-gene in-degree in modes 1-2, and roughly n\_eff in mode 3 (only signal-responsive TFs vary across environments). A linear network is limited to about d + 1 environments (d = number of signals); the nonlinearity raises this to about n\_eff + 1. **Validity condition.** The formula for K\* holds only when delta^2 gamma > tau^2. Otherwise, mean log F stays at or above -1/2 even if the environment-specific part is ignored entirely, so there is no finite capacity (K\* is unbounded) and the formula does not apply. For every (delta / tau, gamma) setting used, record the ratio delta^2 gamma / tau^2 and whether it exceeds 1, for both the nominal and the realized (after clipping) delta and gamma, and report it alongside the results.
+
+These estimates ignore saturation, clipping and in-degree spread; they say where to look.
 
 **Design.** Nested environment sets (the first K entries of one master list per realization); 5 realizations of (v-hat, epsilon, signals) per setting, averaged with spread reported. Fix tau, sweep delta, report results against (delta / tau, gamma).
 
@@ -197,6 +200,7 @@ with k the typical output-gene in-degree in modes 1-2, and roughly n\_eff in mod
 
 ### Logging (all deliverables; defined once in the experiments module)
 
+- Once per run: the capacity-condition ratio delta^2 gamma / tau^2, nominal and realized (section 7).
 - Scalars at every step (gradient descent) or fixation (SSWM): evaluation mean log F, its running minimum, progress p, number of individually fit environments, distance from initialization, sign flips, weights held at zero (mode 1), and for D3 summary noise levels.
 - Full parameter snapshots at the p checkpoints, about 20 log-spaced times, and the end.
 - Edge-use and ablation metrics computed from snapshots after the run.
@@ -279,3 +283,7 @@ grn-nn/
 | 2026-11-22 | SSWM mutations: additive Gaussian on one uniformly chosen parameter, same sigma\_m = 0.05 for all (linearity pilot), no deletion mutations in main D1 |
 | 2026-11-22 | SSWM step: 256 candidates, fix one beneficial with probability proportional to its gain, no beneficial = plateau, same stopping and step-down as gradient descent; no Gillespie clock |
 | 2026-11-22 | Mode 1 fixed signs enforced by clipping after each step (projected gradient descent); weights held at zero logged |
+| 2026-11-22 | D1 baselines: 5 runs per arm (supersedes the 10-run entry above) |
+| 2026-11-22 | Capacity formula holds only if delta^2 gamma > tau^2 (otherwise ignoring the environment-specific part already satisfies mean log F >= -1/2, so capacity is unbounded); the ratio delta^2 gamma / tau^2 is recorded and reported for every setting (Robert) |
+| 2026-11-22 | gamma reserved for the environment-specific fraction; degradation rate renamed Gamma, to remove a symbol clash (Robert) |
+| 2026-11-22 | Dual-sign draws use base seed 0 once, when the network file is built, so the initial network is fixed for all runs; processed network file stored as TSV plus JSON so it can be committed (Robert) |

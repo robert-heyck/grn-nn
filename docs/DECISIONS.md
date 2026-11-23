@@ -32,3 +32,6 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-22 | SSWM step: 256 candidates, fix one beneficial with probability proportional to its gain, no beneficial = plateau, same stopping and step-down as gradient descent; no Gillespie clock |
 | 2026-11-22 | Mode 1 fixed signs enforced by clipping after each step (projected gradient descent); weights held at zero logged |
 | 2026-11-22 | D1 baselines: 5 runs per arm (supersedes the 10-run entry above) |
+| 2026-11-22 | Capacity formula holds only if delta^2 gamma > tau^2 (otherwise ignoring the environment-specific part already satisfies mean log F >= -1/2, so capacity is unbounded); the ratio delta^2 gamma / tau^2 is recorded and reported for every setting (Robert) |
+| 2026-11-22 | gamma reserved for the environment-specific fraction; degradation rate renamed Gamma, to remove a symbol clash (Robert) |
+| 2026-11-22 | Dual-sign draws use base seed 0 once, when the network file is built, so the initial network is fixed for all runs; processed network file stored as TSV plus JSON so it can be committed (Robert) |
