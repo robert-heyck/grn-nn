@@ -87,3 +87,24 @@ chosen at one K and one realization.
 steps in modes 1 and 2; 221-222 in mode 3). No divergence. About 14% of targets are clipped,
 so the realized delta/tau is 1.81, not 2. Runs stop at the criterion, so this shows they are
 fit, not how far they could go.
+
+### Pilot 4 (Adam): Adam ahead everywhere at equal steps; needs a decision
+`pilot4.json`. Equal step budgets (10,000; 1,500 for D3), not convergence. Plain uses pilot
+2's single rate; Adam's column is the best of four rates, picked on this same result, so it
+is tuned more than plain gradient descent.
+
+| Setting | Plain | Best Adam (rate) | Other Adam rates |
+| --- | --- | --- | --- |
+| full, mode 1, K = 4 | -0.611 | -0.312 (0.01) | -0.313 to -0.324 |
+| full, mode 3, K = 256 | -0.793 | -0.321 (0.003) | -0.345, -0.352; at 0.03 it got stuck at -9.5 |
+| D3 noise, mode 2, K = 16 | -0.906 | -0.593 (0.03) | -0.606 to -0.725 |
+
+Adam passes the spec's 0.05 margin in all three settings, but plain gradient descent was still
+improving, slowly, so a converged comparison has not been made. Wall-clock time per step was
+the same. Plain gradient descent never reached -0.5 in mode 1 (K = 4) or mode 3 (K = 256); Adam
+did, in 150-1,729 and 1,364-2,597 steps (excluding the stuck run).
+
+D3: the training ESS stayed at 1.0 of S, so in 1,500 steps the noise had almost no effect on
+the fitness estimate.
+
+Mode 3 is fit at K = 256 with Adam, so capacity at these settings is above 256.
