@@ -158,3 +158,54 @@ were clipped, so D_eff is about 1.8 and kappa_eff about 1.6.
 | 11 | Pilot 2: the halving check is required, with a 10% tolerance | See pilot 2; the 10% is my choice |
 | 12 | Pilot 3 halves the step size if a run diverges | Not needed in the end |
 | 13 | Pilot 4: equal numbers of steps, K = 256 as "near capacity" | Time; capacity unknown, and 256 turned out to be fit by Adam |
+
+# Second round, 2026-11-23
+
+A first launch of pilots 8 and 9 was lost (VS Code restarted, probably because six SSWM
+processes used too much memory). The results below are from the relaunch.
+
+## Pilot 8: SSWM mutation size
+
+- **Question:** which mutation size gives the best log F in a fixed time?
+- **Setup:** D1, mode 3, K = 24, kappa_eff = 1.55, all 24 environments per step, 45 minutes on one
+  core (two runs at a time, sharing the machine with pilot 9), 2 seeds. "Broad" draws each
+  mutation's standard deviation log-uniform in 0.005-0.5. No stopping rule, no shrinking.
+- **Result** (log F, seed 0 / seed 1):
+
+  | Minutes | 0.05 | 0.2 | broad |
+  | --- | --- | --- | --- |
+  | 5 | -0.506 / -0.466 | -0.399 / -0.370 | -0.431 / -0.480 |
+  | 10 | -0.294 / -0.273 | -0.240 / -0.201 | -0.296 / -0.335 |
+  | 20 | -0.125 / -0.119 | -0.125 / -0.096 | -0.161 / -0.165 |
+  | 30 | -0.075 / -0.075 | -0.082 / -0.072 | -0.109 / -0.105 |
+  | 45 | **-0.045 / -0.053** | -0.060 / -0.059 | -0.070 / -0.069 |
+  | minutes to fit (-0.5) | 5.3 / 4.5 | 3.3 / 3.0 | 3.8 / 4.5 |
+
+- **Reading:** 0.2 is faster early, 0.05 ends best, broad is never best. At 0.2, some late
+  steps (1,579 and 5,190) had no beneficial candidate among 256, so it is becoming too large;
+  at 0.05 there were none. No run had converged.
+- **Doubling rule** (a run is long enough if doubling its length changes log F by less than the
+  seed spread): not met by any run. From 22.5 to 45 minutes log F still rose by 0.056 (0.05), 0.038
+  (0.2) and 0.074 (broad), against a gap between the two seeds of at most 0.008. Two seeds give
+  only a rough spread, and it is so small that this rule may be too strict to be useful.
+
+## Pilot 9: plain gradient descent, is it slow or stuck?
+
+- **Question:** with the largest learning rate obeying the drop rule (log F on all environments
+  never falls more than 0.05 below its best), does a long run get past the common-shift solution?
+- **Setup:** search from large to small rates (factor 2), 3,000 steps, then 60,000 steps at the first
+  rate that passes. delta/tau = 2, gamma = 0.5, one seed.
+- **Result:**
+
+  | Setting | Rate | log F at 60,000 steps | -kappa_eff / 2 | Gain in last 10,000 steps | Minutes |
+  | --- | --- | --- | --- | --- | --- |
+  | D1, mode 3, K = 24 | 0.25 | -0.012 | -0.78 | 0.0045 | 31 |
+  | full, mode 1, K = 4 | 0.125 | -0.511 | -0.81 | 0.0172 | 41 |
+  | full, mode 3, K = 256 | 0.0039 | -0.791 | -0.80 | 0.0002 | 53 |
+
+- **Reading:** D1 works. Full mode 1 is slow: it had not reached -0.5, which Adam reached in 4-49
+  seconds. Full mode 3 is stuck in practice: at its final pace it would need over 10 million
+  steps to fit, unless it speeds up; Adam reached -0.5 in 50-94 seconds at three of four rates
+  (pilot 4). Adam's runs were not held to the drop rule.
+- **Note on D1:** plain gradient descent reached -0.012 on the GPU in 31 minutes; the best SSWM run
+  reached -0.045 in 45 minutes on one core. Not a like-for-like comparison.
