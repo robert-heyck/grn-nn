@@ -156,8 +156,8 @@ def test_environments_nested_and_scaled():
     np.testing.assert_allclose(small.theta, e.theta[:7])  # nested
     np.testing.assert_allclose(envs.make_signals(7, 30, 5), sig[:7])
     assert e.info["clipped_fraction"] == 0
-    assert abs(e.info["realized_delta"] - 3) < 0.15 and abs(e.info["realized_gamma"] - 0.5) < 0.05
-    assert e.info["ratio"] == pytest.approx(4.5)
+    assert abs(e.info["D_eff"] - e.info["D"]) < 0.15 and e.info["D"] == 3
+    assert e.info["kappa"] == pytest.approx(4.5) and abs(e.info["kappa_eff"] - 4.5) < 0.4
     clipped = envs.make_environments(sig, np.full((40, 2000), 2.3), 200.0, 0.5, 1.0, 5)
     assert clipped.theta.max() <= math.log(10) and clipped.info["clipped_fraction"] > 0.3
 
@@ -228,6 +228,18 @@ def test_sswm_run_improves_and_caches_stay_exact():
     run.refresh()
     assert torch.allclose(x, run.x, atol=1e-12) and torch.allclose(h, run.h, atol=1e-12)
     assert (p["W"][~st.mask] == 0).all()
+
+
+def test_broad_mutation_sizes(tiny):
+    """Sizes have a log-uniform scale in the given range; default sizes are unchanged."""
+    st, p, s = tiny
+    make = lambda **k: sswm.SSWM(p, st, s, model.forward(p, st, s), 0.6, 0, n_candidates=100_000, **k)
+    size = make(scale_range=(0.005, 0.5)).propose()[1].abs()
+    # median |scale * z| of a log-uniform scale: geometric mean 0.05 times median |z| 0.674
+    assert 0.025 < float(size.median()) < 0.045 and float(size.max()) > 0.5
+    assert abs(float(make().propose()[1].std()) - 0.05) < 0.001
+    with pytest.raises(ValueError):
+        make(scale_range=(0.5, 0.005))
 
 
 # ---- D1 ----

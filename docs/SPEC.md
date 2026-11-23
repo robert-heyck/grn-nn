@@ -44,6 +44,7 @@ Nov 20, 2026 · @Robert
 | tau, tau\_g | per-gene standard deviation of the fitness Gaussian, tau = tau\_g sqrt(N\_out); tau\_g = 0.3 is the tolerated per-gene mismatch |
 | x0(s) | output of the untrained network for signal s |
 | Gamma | degradation rate (section 5 only; not the target knob gamma) |
+| D, kappa | target displacement and its environment-specific squared part, in units of tau and tau^2; delta / tau and delta^2 gamma / tau^2 without clipping; D\_eff, kappa\_eff = the same on the clipped targets |
 | delta, gamma | target knobs: total root-mean-square displacement from x0, and its environment-specific fraction |
 | d\_e | mismatch x\_e - theta\_e; dbar\_e = norm(d\_e) / sqrt(N\_out) |
 | K\* | capacity: largest K with mean log F > -1/2 |
@@ -130,7 +131,7 @@ An environment is a pair (s\_e, theta\_e).
 - v-hat: random unit vector in output space, one per realization, shared by all environments (the common shift).
 - epsilon\_e: environment-specific part, a Gaussian process over signal space drawn independently for each output gene, with covariance (1/N\_out) exp(-norm(s\_e - s\_e')^2 / (2 l^2)), l = 0.5. Similar signals get similar targets; two random signals (about sqrt(2) apart) are nearly uncorrelated (correlation e^-4).
 - delta: total root-mean-square norm of the displacement theta\_e - x0(s\_e), so a typical gene moves by delta / sqrt(N\_out). gamma: fraction of the squared displacement that is environment-specific. Independent parts add in quadrature, so delta is the total distance for every gamma.
-- Targets above beta are clipped; record the realized delta, gamma and the clipped fraction.
+- Targets above beta are clipped; record the clipped fraction and the target displacements: **D** = root-mean-square distance of the targets from x0 in units of tau, and **kappa** = its environment-specific squared part in units of tau^2. Without clipping D = delta / tau and kappa = delta^2 gamma / tau^2; **D\_eff** and **kappa\_eff** are the same quantities measured on the clipped targets (delta, gamma and tau are constants).
 
 **Fit and capacity.** A network is fit to an environment set if the mean log F over the set exceeds -1/2. Capacity K\* is the largest K for which this holds. Secondary metric: the number of environments individually fit (log F\_e > -1/2).
 
@@ -140,7 +141,7 @@ An environment is a pair (s\_e, theta\_e).
 \overline{\log F} \approx -\frac{\delta^2\gamma}{2\tau^2}\left(1 - \frac{k+1}{K}\right) \;\Rightarrow\; K^* \approx \frac{k+1}{1 - \tau^2/(\delta^2\gamma)}
 ```
 
-with k the typical output-gene in-degree in modes 1-2, and roughly n\_eff in mode 3 (only signal-responsive TFs vary across environments). A linear network is limited to about min(d, number of sensing nodes) + 1 environments (d = number of signals; a molecule can feed several nodes and a node can have several molecules); the nonlinearity raises this to about n\_eff + 1. **Validity condition.** The formula for K\* holds only when delta^2 gamma > tau^2. Otherwise, mean log F stays at or above -1/2 even if the environment-specific part is ignored entirely, so there is no finite capacity (K\* is unbounded) and the formula does not apply. For every (delta / tau, gamma) setting used, record the ratio delta^2 gamma / tau^2 and whether it exceeds 1, for both the nominal and the realized (after clipping) delta and gamma, and report it alongside the results.
+with k the typical output-gene in-degree in modes 1-2, and roughly n\_eff in mode 3 (only signal-responsive TFs vary across environments). A linear network is limited to about min(d, number of sensing nodes) + 1 environments (d = number of signals; a molecule can feed several nodes and a node can have several molecules); the nonlinearity raises this to about n\_eff + 1. **Validity condition.** The formula for K\* holds only when delta^2 gamma > tau^2. Otherwise, mean log F stays at or above -1/2 even if the environment-specific part is ignored entirely, so there is no finite capacity (K\* is unbounded) and the formula does not apply. For every (delta / tau, gamma) setting used, record kappa and kappa\_eff and whether each exceeds 1, and report them alongside the results.
 
 These estimates ignore saturation, clipping and in-degree spread; they say where to look.
 
@@ -151,7 +152,7 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 ### Gradient descent
 
 - **Mini-batch, no momentum, everywhere.** Each step uses B = 16 environments drawn uniformly at random from the K, independently of previous steps (full batch when K <= 16). Biologically: a population meets a random sequence of environments, B per generation. The expected mini-batch gradient equals the full gradient, so the objective is unchanged.
-- **Learning rate.** The largest rate at which the evaluation loss decreases steadily, where "steadily" means that no 100-step window raises the loss by more than 1% (at most 20,000 steps per pilot run), checked by halving it and confirming the trajectory (plotted against progress p) is unchanged.
+- **Learning rate.** The largest rate at which log F on the full environment set never falls more than 0.05 below its best value so far (0.05 is provisional). A path unchanged by halving is not required.
 - **Convergence and stopping.** At a constant learning rate, mini-batch updates keep fluctuating around the optimum with parameter variance about lr x V / (2 lambda) (V = mini-batch gradient variance, lambda = curvature; Mandt, Hoffman & Blei, JMLR 2017). Procedure: run until the mean evaluation log F over consecutive windows of 500 steps improves by less than 1e-4 (plateau); record that value as the fluctuating-environment fitness; then halve the learning rate and wait for a new plateau, up to 4 halvings. Capacity and all endpoint comparisons use the final state. A maximum step count is a safeguard. The step-down is a measurement device, not a biological claim.
 - **Noise parameters (D3).** Relative learning rate rho = (step size for u = log sigma) / (step size for structural parameters), default 1, with D3 repeated at 0.1 and 10. Biologically rho is the ratio of mutational variance in noise levels to that in wiring (Lande equation), which is unknown; claims about noise use during adaptation are made only if they hold across all three values, otherwise reported as a function of rho.
 - **Adam pilot.** Adam (Kingma & Ba, ICLR 2015) is tried only as a pilot on three settings (mode 3 near capacity, mode 1 at moderate K, one D3 setting with noise). Switch, for the affected deliverable, only if Adam's final mean log F is better by more than 0.05 anywhere; consider switching if plain gradient descent needs more than 10 times the wall-clock time; otherwise keep plain gradient descent. D1 always uses plain gradient descent (Adam's per-parameter normalization and momentum have no SSWM counterpart).
@@ -165,7 +166,7 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 
 ### SSWM (D1 only; adapted from two\_layer\_model.py)
 
-- **Mutations.** One parameter, chosen uniformly among all mutable parameters (edge weights in the mask, sensor weights, both bias types), changed by sigma\_m x N(0,1), with the same sigma\_m = 0.05 for all. Additive, so zero weights can become nonzero (a new edge) and signs can cross zero. Uniform choice and equal size make the mutational covariance proportional to the identity, matching plain gradient descent. Checked by a linearity pilot (section 10). No deletion mutations in the main runs.
+- **Mutations.** One parameter, chosen uniformly among all mutable parameters (edge weights in the mask, sensor weights, both bias types), changed by sigma\_m x N(0,1), with the same sigma\_m = 0.05 for all. Additive, so zero weights can become nonzero (a new edge) and signs can cross zero. Uniform choice and equal size make the mutational covariance proportional to the identity, matching plain gradient descent. Mutation size is settled by pilot 5 (section 10). No deletion mutations in the main runs.
 - **Step.** Draw 256 candidate mutations; of the beneficial ones, fix one with probability proportional to its gain in log F (Kimura fixation probability, about 2s). The gain is measured on all K environments (full-batch arm) or on the step's 16 (mini-batch arm). No deleterious fixation. No Gillespie clock (trajectories are compared by progress p).
 - **Stopping.** A step with no beneficial candidate counts as a plateau (in the mini-batch arm, after 10 consecutive such steps). Otherwise the same windowed rule as gradient descent over fixations; halve sigma\_m at each plateau up to 4 times; stop after the last; maximum fixation count as a safeguard.
 - **Why SSWM and gradient descent should agree on average.** For a mutation delta on parameter k with gradient g\_k, the gain is about g\_k delta and the fixation weight max(g\_k delta, 0), so the expected displacement per fixation is proportional to g\_k sigma\_m^2 / 2: SSWM moves along the gradient on average (the Lande equation, Evolution 1979). Differences come from one parameter changing at a time, finite steps, and fluctuations, which can carry SSWM to different members of a family of equally fit solutions.
@@ -175,6 +176,7 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 ### D1: SSWM vs gradient descent
 
 - **Design:** the 2 x 2 arms, noise-free, at K = 0.5, 0.75 and 1.0 times the measured mode-3 capacity of the D1 network, delta / tau = 2, gamma = 0.5 (provisional). The near-capacity cases matter most biologically, since a genome's TF count is expected to have evolved to roughly match its environmental demands. Near capacity the set of solutions shrinks (as for the perceptron), so similar endpoints there would reflect the landscape rather than a lack of path dependence; the smaller K values test whether divergence grows with the solution set.
+- **Step-size controls:** D1 is run at two learning rates and two mutation sizes, so that a difference between the methods can be told apart from a difference in step size.
 - **Baselines:** 5 runs per arm (SSWM seeds; gradient descent from initializations perturbed by 1% of c; mini-batch arms with different batch sequences): 60 runs, 30 of them SSWM. Results are reported as between-method differences relative to within-method spread.
 - **Matched progress:** full snapshots when each run crosses p = 0.25, 0.5, 0.75, 0.9, and at the end.
 - **Metrics, for every pair of runs:**
@@ -194,6 +196,7 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 - Evolvable noise vs the same network with noise fixed at zero, at K below, near and above K\*, at rho = 0.1, 1 and 10.
 - Track fitness, its running minimum, and noise levels by type (TF transcription, TF activity, output gene) over time.
 - **Why TF noise should help.** The K mismatch vectors span at most K of the N\_out gene directions. Noise confined to those directions gives the same benefit as isotropic noise at a fraction K / N\_out of the log-determinant cost, and TF noise is how the network produces confined noise (it reaches genes only through the TF-to-gene weights). Measure how well TF noise directions align with the residual mismatch; mode 3 should align better than modes 1-2.
+- **Step-size control.** One setting is repeated at half the learning rate, to check that the conclusions about when and where noise is used hold.
 - **Path dependence.** TF noise reaches genes through the same weights that set the means, so the order in which structure and noise adapt (set by rho) may change the final state, not just the trajectory. Compare final states across rho: weights, the split of noise between TFs and output genes, and the alignment above.
 
 ### D4: generalization
@@ -202,7 +205,7 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 
 ### Logging (all deliverables; defined once in the experiments module)
 
-- Once per run: the capacity-condition ratio delta^2 gamma / tau^2, nominal and realized (section 7).
+- Once per run: D, kappa, D\_eff, kappa\_eff and the clipped fraction (section 7).
 - Scalars at every step (gradient descent) or fixation (SSWM): evaluation mean log F, its running minimum, progress p, number of individually fit environments, distance from initialization, sign flips, weights held at zero (mode 1), and for D3 summary noise levels.
 - Full parameter snapshots at the p checkpoints, about 20 log-spaced times, and the end.
 - Edge-use and ablation metrics computed from snapshots after the run.
@@ -214,14 +217,16 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 - Shelved, only if time allows: re-run mode 3 with the unregulated output genes included, to see which regulatory interactions are favored to develop.
 - The D2 grid of (delta / tau, gamma, K) and the D3 settings, after the pilots show the capacity scale.
 - Maximum step and fixation counts.
+- SSWM stopping rule: to be chosen from the pilot curves; a run is long enough if doubling its length changes the final log F by less than the spread between seeds.
+- Adam or plain gradient descent for D2-D4: decided after a longer plain run shows whether it is slow or stuck.
 
 **Pilots, before the main experiments:**
 
 1. Global weight scale c: for c in {1, 0.5, 0.2, 0.1, 0.05}, about 1000 signals; measure the saturated fraction (share of node-signal pairs with h > 3, where the slope of log sigma is below 0.05) and signal sensitivity (spread of x0\_g(s) across signals; number of signal-responsive TFs). Choose the largest c with saturated fraction below 10% and clearly nonzero sensitivity (at least 90% of responsive output nodes with a standard deviation above 0.001 across signals) and no node with a mean x below -5 over the signals (the log-sigmoid has no floor, so chains of repression can drive nodes to unphysically low values). A finer grid was used between 0.4 and 1; result c = 0.7. Reason: too large a c saturates nodes and blocks signal flow, too small a c lets the signal fade with depth (Glorot & Bengio, AISTATS 2010).
-2. Learning-rate selection and the halving check.
+2. Learning-rate selection (section 8).
 3. Optimizer check at gamma = 0.
 4. Adam pilot (section 8).
-5. SSWM linearity: for a few hundred random mutations at the start and near the end of a run, compare the actual change in log F with the gradient prediction; halve sigma\_m if they typically differ by more than 10%.
+5. SSWM mutation size: compare sigma\_m = 0.05, 0.2 and a broad distribution (each mutation's standard deviation log-uniform in 0.005-0.5) at equal time budget. Linearity (actual change in log F vs the gradient prediction) is measured and reported, not required.
 6. SSWM speed and precision: float64 on CPU vs incremental float32 on GPU (computing each mutation's fitness change from only the genes it affects avoids subtracting two nearly equal totals).
 7. Estimator validation tests (section 6).
 
@@ -309,3 +314,8 @@ grn-nn/
 | 2026-11-23 | Environment generator written by Robert with the model core, because the pilots need it (Robert) |
 | 2026-11-23 | Mode 3: no in-layer or backward connections; edges to any later layer allowed (skips included) and to every output; gives an ordinary layered network and the same allowed edges for SSWM and gradient descent (Robert) |
 | 2026-11-23 | Weight scale c = 0.7; rule extended with: 90% of responsive outputs vary by more than 0.001 and no node has mean x below -5, because c = 1 drives nodes to x = -65 (Robert) |
+| 2026-11-23 | Learning rate: largest rate where log F on the full set never falls more than 0.05 below its best (replaces the window rule and the halving check, which favored rates too small to learn the environment-specific part) (Robert) |
+| 2026-11-23 | SSWM mutation size: linearity reported, not required, because SSWM need not follow the gradient; test 0.05, 0.2 and log-uniform 0.005-0.5 (Robert) |
+| 2026-11-23 | D1 run at two learning rates and two mutation sizes; D3 repeats one setting at half the learning rate, so method and step-size effects can be separated (Robert) |
+| 2026-11-23 | Clipping reported through D, kappa and their values on clipped targets, D_eff and kappa_eff (delta, gamma and tau are constants) (Robert) |
+| 2026-11-23 | Adam or plain for D2-D4 left open until a longer plain run; SSWM stopping rule left open until pilot curves exist (Robert) |

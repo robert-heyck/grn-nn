@@ -8,6 +8,8 @@ regulator's input. Both give the exact change, computed only from affected quant
 
 from __future__ import annotations
 
+import math
+
 import torch
 from torch.nn.functional import logsigmoid
 
@@ -20,9 +22,15 @@ class SSWM:
     """State of one SSWM run. p is modified in place.
 
     s (K, d), theta (K, G): all environments; tau fitness width; sigma_m mutation size.
+    scale_range: optional (low, high); each mutation then draws its own standard deviation,
+        log-uniform in that range, in place of sigma_m.
     """
 
-    def __init__(self, p, st: Structure, s, theta, tau, seed, sigma_m=0.05, n_candidates=256, batch=None):
+    def __init__(self, p, st: Structure, s, theta, tau, seed, sigma_m=0.05, n_candidates=256, batch=None,
+                 scale_range=None):
+        if scale_range is not None and not 0 < scale_range[0] < scale_range[1]:
+            raise ValueError(f"bad scale_range {scale_range}")
+        self.scale_range = scale_range
         self.p, self.st, self.s, self.theta, self.tau = p, st, s, theta, tau
         self.sigma_m, self.n, self.batch = sigma_m, n_candidates, batch
         self.gen = torch.Generator(device="cpu").manual_seed(seed + SSWM_OFFSET)
@@ -49,7 +57,12 @@ class SSWM:
     def propose(self) -> tuple:
         """Draw candidates: (rows (n, 3) of the catalogue, sizes (n,))."""
         pick = torch.randint(len(self.catalogue), (self.n,), generator=self.gen)
-        size = self.sigma_m * torch.randn(self.n, generator=self.gen, dtype=self.x.dtype)
+        size = torch.randn(self.n, generator=self.gen, dtype=self.x.dtype)
+        if self.scale_range is None:
+            size = self.sigma_m * size
+        else:
+            lo, hi = (math.log(v) for v in self.scale_range)
+            size = torch.exp(lo + (hi - lo) * torch.rand(self.n, generator=self.gen, dtype=self.x.dtype)) * size
         return self.catalogue[pick], size
 
     def gains(self, rows, size, env=None) -> torch.Tensor:

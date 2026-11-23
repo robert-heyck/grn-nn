@@ -54,3 +54,8 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-23 | Environment generator written by Robert with the model core, because the pilots need it (Robert) |
 | 2026-11-23 | Mode 3: no in-layer or backward connections; edges to any later layer allowed (skips included) and to every output; gives an ordinary layered network and the same allowed edges for SSWM and gradient descent (Robert) |
 | 2026-11-23 | Weight scale c = 0.7; rule extended with: 90% of responsive outputs vary by more than 0.001 and no node has mean x below -5, because c = 1 drives nodes to x = -65 (Robert) |
+| 2026-11-23 | Learning rate: largest rate where log F on the full set never falls more than 0.05 below its best (replaces the window rule and the halving check, which favored rates too small to learn the environment-specific part) (Robert) |
+| 2026-11-23 | SSWM mutation size: linearity reported, not required, because SSWM need not follow the gradient; test 0.05, 0.2 and log-uniform 0.005-0.5 (Robert) |
+| 2026-11-23 | D1 run at two learning rates and two mutation sizes; D3 repeats one setting at half the learning rate, so method and step-size effects can be separated (Robert) |
+| 2026-11-23 | Clipping reported through D, kappa and their values on clipped targets, D_eff and kappa_eff (delta, gamma and tau are constants) (Robert) |
+| 2026-11-23 | Adam or plain for D2-D4 left open until a longer plain run; SSWM stopping rule left open until pilot curves exist (Robert) |

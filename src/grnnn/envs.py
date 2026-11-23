@@ -16,7 +16,7 @@ class Environments:
     """K_max nested environments; the first K form the set of size K.
 
     signals (K_max, d); theta (K_max, G) clipped targets; x0 (K_max, G) untrained outputs.
-    info: nominal and realized knobs (see make_environments).
+    info: target displacements, nominal and after clipping (see make_environments).
     """
 
     signals: np.ndarray
@@ -50,10 +50,10 @@ def make_environments(signals, x0, delta: float, gamma: float, tau: float, seed:
 
     Args: signals (K_max, d); x0 (K_max, G) untrained outputs for them; delta total
         displacement; gamma environment-specific fraction in [0, 1]; tau fitness width
-        (only for the recorded capacity ratio).
-    info: nominal/realized delta and gamma, clipped fraction, and the capacity-condition
-        ratio delta^2 gamma / tau^2 (nominal, realized). Realized values split the displacement
-        into its mean over environments and the rest.
+        (only for the recorded displacements).
+    info: D = delta / tau and kappa = delta^2 gamma / tau^2; D_eff and kappa_eff, the same
+        quantities measured on the clipped targets (equal to D and kappa up to sampling if
+        nothing is clipped; kappa_eff is nan for one environment); clipped_fraction.
     """
     if not 0 <= gamma <= 1:
         raise ValueError(f"gamma must be in [0, 1], got {gamma}")
@@ -66,9 +66,8 @@ def make_environments(signals, x0, delta: float, gamma: float, tau: float, seed:
     # unbiased environment-specific variance (K - 1), summed over genes
     specific = ((disp - disp.mean(0)) ** 2).sum() / (K - 1) if K > 1 else float("nan")
     info = {
-        "delta": delta, "gamma": gamma, "delta_over_tau": delta / tau,
-        "realized_delta": float(np.sqrt(total)), "realized_gamma": float(specific / total) if total > 0 else 0.0,
+        "delta": delta, "gamma": gamma, "D": delta / tau, "kappa": delta**2 * gamma / tau**2,
+        "D_eff": float(np.sqrt(total) / tau), "kappa_eff": float(specific / tau**2),
         "clipped_fraction": float((raw > BETA).mean()),
-        "ratio": delta**2 * gamma / tau**2, "realized_ratio": float(specific / tau**2),
     }
     return Environments(signals, theta, x0, info)

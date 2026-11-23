@@ -1,4 +1,4 @@
-"""Pilot runs (SPEC section 10). Usage: python scripts/pilots.py {1,2,3,4,5,5b,6}.
+"""Pilot runs (SPEC section 10). Usage: python scripts/pilots.py {1,...,9,5b} [arguments].
 
 Results: results/summaries/pilots/pilot<k>.json. Choices made here are listed for review in
 docs/PILOT_LOG.md. Base seeds are multiples of 100 so that seed + offset never collides.
@@ -291,5 +291,77 @@ def pilot4(steps=10000):
             attempt("D3_mode2_K16", opt, lr, run)
 
 
+SSWM_VARIANTS = {"0.05": {"sigma_m": 0.05}, "0.2": {"sigma_m": 0.2}, "broad": {"scale_range": (0.005, 0.5)}}
+
+
+def pilot8(variant, seed, seconds=2700):
+    """One SSWM run (D1, mode 3, K = 24) at fixed time budget: log F against fixations."""
+    torch.set_num_threads(1)  # several runs share the CPU, each on one core
+    st, p, s, theta, tau, info = setup("d1", 3, 24, device="cpu", dtype=torch.float64)
+    run = sswm.SSWM(p, st, s, theta, tau, 100 * int(seed), **SSWM_VARIANTS[variant])
+    t0, steps, fixed, curve, next_mark = time.time(), 0, 0, [], 0.0
+    while time.time() - t0 < seconds:
+        if time.time() - t0 >= next_mark:
+            curve.append((fixed, steps, time.time() - t0, run.log_f()))
+            next_mark += 15
+        fixed += run.step()
+        steps += 1
+    curve.append((fixed, steps, time.time() - t0, run.log_f()))
+    save(f"8_{variant}_seed{seed}", {"variant": variant, "seed": seed, "info": info, "curve": curve,
+                                     "columns": ["fixations", "steps", "seconds", "logF"]})
+    print(variant, seed, curve[-1], flush=True)
+
+
+class Dropped(Exception):
+    """log F fell more than 0.05 below its best."""
+
+
+def pilot9(short=3000, long=60000):
+    """Plain gradient descent: largest rate obeying the drop rule, then one long run at it."""
+    res = []
+    for which, mode, K, top in (("full", 1, 4, 1.0), ("d1", 3, 24, 1.0), ("full", 3, 256, 0.03125)):
+        args = setup(which, mode, K)
+        st, p, s, theta, tau, info = args
+        entry = {"network": which, "mode": mode, "K": K, "info": info, "tried": [], "chosen_lr": None}
+        res.append(entry)
+
+        def go(lr, steps):
+            best, worst, curve = [-math.inf], [0.0], []
+
+            def watch(step, value, q):
+                best[0] = max(best[0], value)
+                worst[0] = max(worst[0], best[0] - value)
+                if step % 200 == 0:
+                    curve.append((step, value))
+                if worst[0] > 0.05:
+                    raise Dropped
+
+            t = time.time()
+            row = {"lr": lr, "steps_requested": steps}
+            try:
+                _, log = train_gd.train(p, st, s, theta, tau, lr, mode, 0, max_steps=steps, stop_rule=False, callback=watch)
+                row |= {"ok": True, "final": log["final"]}
+            except (Dropped, FloatingPointError) as err:
+                row |= {"ok": False, "error": type(err).__name__}
+            return row | {"max_drop": worst[0], "seconds": time.time() - t, "curve": curve}
+
+        lr = top
+        while lr > top / 2**12:
+            row = go(lr, short)
+            entry["tried"].append(row)
+            print(which, mode, K, lr, row["ok"], row.get("final"), row["max_drop"], flush=True)
+            save(9, res)
+            if row["ok"]:
+                long_row = go(lr, long)  # the rule must hold for the whole run
+                entry["tried"].append(long_row)
+                print("  long", lr, long_row["ok"], long_row.get("final"), long_row["max_drop"], round(long_row["seconds"]), flush=True)
+                save(9, res)
+                if long_row["ok"]:
+                    entry["chosen_lr"] = lr
+                    break
+            lr /= 2
+        save(9, res)
+
+
 if __name__ == "__main__":
-    globals()[f"pilot{sys.argv[1]}"]()
+    globals()[f"pilot{sys.argv[1]}"](*sys.argv[2:])
