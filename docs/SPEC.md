@@ -23,7 +23,7 @@ Nov 20, 2026 · @Robert
 | D3 | How does the network use evolvable noise during training, below and above capacity, compared with an identical noise-free network? | Mini-batch gradient descent | Full pruned network | Noise used transiently below capacity and persistently above it; TF-level (correlated) noise preferred over output-gene noise; mode 3 uses TF noise more; timing depends on how fast noise adapts relative to the weights, and the order of adaptation may change the final state. |
 | D4 | Does training on some environments generalize to held-out environments that share structure with them? | Mini-batch gradient descent | Full pruned network | Held-out signals close to training signals are partly predictable; distant ones are not. |
 
-**Architecture modes** (D2-D4): mode 1 = RegulonDB edges only, signs fixed; mode 2 = RegulonDB edges only, signs free (weights may cross zero); mode 3 = dense, any edge consistent with the feedforward order.
+**Architecture modes** (D2-D4): mode 1 = RegulonDB edges only, signs fixed; mode 2 = RegulonDB edges only, signs free (weights may cross zero); mode 3 = dense, every edge from a regulator to a regulator in a later layer (skipping layers allowed) and from every regulator to every output node; no edges within a layer or backward. Layers are the levels of section 4 (22 hidden layers of regulators); all output nodes form one final layer.
 
 **Out of scope:** recruiting new regulators. **Next-step extension for the write-up:** a recurrent network that keeps the feedback loops removed here (each phenotype a steady state of x = f(Wx + inputs), found by fixed-point iteration and trained by differentiating through the fixed point; brings convergence conditions, multiple stable states, oscillations).
 
@@ -217,7 +217,7 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 
 **Pilots, before the main experiments:**
 
-1. Global weight scale c: for c in {1, 0.5, 0.2, 0.1, 0.05}, about 1000 signals; measure the saturated fraction (share of node-signal pairs with h > 3, where the slope of log sigma is below 0.05) and signal sensitivity (spread of x0\_g(s) across signals; number of signal-responsive TFs). Choose the largest c with saturated fraction below 10% and clearly nonzero sensitivity. Reason: too large a c saturates nodes and blocks signal flow, too small a c lets the signal fade with depth (Glorot & Bengio, AISTATS 2010).
+1. Global weight scale c: for c in {1, 0.5, 0.2, 0.1, 0.05}, about 1000 signals; measure the saturated fraction (share of node-signal pairs with h > 3, where the slope of log sigma is below 0.05) and signal sensitivity (spread of x0\_g(s) across signals; number of signal-responsive TFs). Choose the largest c with saturated fraction below 10% and clearly nonzero sensitivity (at least 90% of responsive output nodes with a standard deviation above 0.001 across signals) and no node with a mean x below -5 over the signals (the log-sigmoid has no floor, so chains of repression can drive nodes to unphysically low values). A finer grid was used between 0.4 and 1; result c = 0.7. Reason: too large a c saturates nodes and blocks signal flow, too small a c lets the signal fade with depth (Glorot & Bengio, AISTATS 2010).
 2. Learning-rate selection and the halving check.
 3. Optimizer check at gamma = 0.
 4. Adam pilot (section 8).
@@ -307,3 +307,5 @@ grn-nn/
 | 2026-11-23 | D1 network: 500 output nodes, 18 TFs (the most targets) and six sigma factors, from 242 / 1833^2 on the curated network, stated explicitly as not a genome-level law; outputs sampled with stream offset 8 (supersedes the 1000-gene entries) (Robert) |
 | 2026-11-23 | Mode 3 keeps the curated sensor links, new edges start at 0; learning-rate pilot: no 100-step window raises the loss by more than 1%, at most 20,000 steps (Robert) |
 | 2026-11-23 | Environment generator written by Robert with the model core, because the pilots need it (Robert) |
+| 2026-11-23 | Mode 3: no in-layer or backward connections; edges to any later layer allowed (skips included) and to every output; gives an ordinary layered network and the same allowed edges for SSWM and gradient descent (Robert) |
+| 2026-11-23 | Weight scale c = 0.7; rule extended with: 90% of responsive outputs vary by more than 0.001 and no node has mean x below -5, because c = 1 drives nodes to x = -65 (Robert) |

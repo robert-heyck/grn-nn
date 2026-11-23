@@ -52,3 +52,5 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-23 | D1 network: 500 output nodes, 18 TFs (the most targets) and six sigma factors, from 242 / 1833^2 on the curated network, stated explicitly as not a genome-level law; outputs sampled with stream offset 8 (supersedes the 1000-gene entries) (Robert) |
 | 2026-11-23 | Mode 3 keeps the curated sensor links, new edges start at 0; learning-rate pilot: no 100-step window raises the loss by more than 1%, at most 20,000 steps (Robert) |
 | 2026-11-23 | Environment generator written by Robert with the model core, because the pilots need it (Robert) |
+| 2026-11-23 | Mode 3: no in-layer or backward connections; edges to any later layer allowed (skips included) and to every output; gives an ordinary layered network and the same allowed edges for SSWM and gradient descent (Robert) |
+| 2026-11-23 | Weight scale c = 0.7; rule extended with: 90% of responsive outputs vary by more than 0.001 and no node has mean x below -5, because c = 1 drives nodes to x = -65 (Robert) |
