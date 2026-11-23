@@ -304,6 +304,9 @@ def pilot8(variant, seed, seconds=2700):
         if time.time() - t0 >= next_mark:
             curve.append((fixed, steps, time.time() - t0, run.log_f()))
             next_mark += 15
+            if len(curve) % 20 == 0:  # keep partial results if the run is interrupted
+                save(f"8_{variant}_seed{seed}", {"variant": variant, "seed": seed, "info": info, "curve": curve,
+                                                 "columns": ["fixations", "steps", "seconds", "logF"], "partial": True})
         fixed += run.step()
         steps += 1
     curve.append((fixed, steps, time.time() - t0, run.log_f()))
@@ -333,6 +336,9 @@ def pilot9(short=3000, long=60000):
                 worst[0] = max(worst[0], best[0] - value)
                 if step % 200 == 0:
                     curve.append((step, value))
+                if step and step % 5000 == 0:  # keep partial results if the run is interrupted
+                    entry["in_progress"] = {"lr": lr, "steps_requested": steps, "max_drop": worst[0], "curve": curve}
+                    save(9, res)
                 if worst[0] > 0.05:
                     raise Dropped
 
@@ -343,6 +349,7 @@ def pilot9(short=3000, long=60000):
                 row |= {"ok": True, "final": log["final"]}
             except (Dropped, FloatingPointError) as err:
                 row |= {"ok": False, "error": type(err).__name__}
+            entry.pop("in_progress", None)
             return row | {"max_drop": worst[0], "seconds": time.time() - t, "curve": curve}
 
         lr = top
