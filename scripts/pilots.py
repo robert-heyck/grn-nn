@@ -173,11 +173,14 @@ def linearity(run, n=600):
     reg = ~((rows[:, 0] <= 1) & (rows[:, 1] >= run.st.n_reg))
     err = ((actual - pred).abs() / pred.abs().clamp(min=1e-300)).numpy()
     out = {"n": len(rows), "logF": run.log_f(), "median_error": float(np.median(err)),
-           "frac_above_10pct": float((err > 0.1).mean())}
+           "frac_above_10pct": float((err > 0.1).mean()),
+           # gain-weighted error: not dominated by mutations with almost no predicted effect
+           "weighted_error": float((actual - pred).abs().sum() / pred.abs().sum()),
+           "frac_beneficial": float((actual > 0).double().mean())}
     for name, m in (("output", ~reg), ("regulator", reg)):
         m = m.numpy()
         out[name] = {"n": int(m.sum()), "median_error": float(np.median(err[m])) if m.any() else None,
-                     "median_abs_gain": float(actual.abs().numpy()[m].mean()) if m.any() else None}
+                     "mean_abs_gain": float(actual.abs().numpy()[m].mean()) if m.any() else None}
     return out
 
 
@@ -201,6 +204,23 @@ def pilot5(seconds=2400):
         res[f"late_sigma_{sm}"] = linearity(run)
     save(5, res)
     print({k: v for k, v in res.items() if k != "curve"}, flush=True)
+
+
+def pilot5b(max_seconds=3600):
+    """Linearity against progress: at p = 0, 0.25, 0.5, 0.75, 0.9 for three mutation sizes."""
+    st, p, s, theta, tau, _ = setup("d1", 3, 24, device="cpu", dtype=torch.float64)
+    run = sswm.SSWM(p, st, s, theta, tau, 0)
+    f0, t, fixed, res = run.log_f(), time.time(), 0, []
+    for target in (0.0, 0.25, 0.5, 0.75, 0.9):
+        while 1 - run.log_f() / f0 < target and time.time() - t < max_seconds:
+            fixed += run.step()
+        row = {"target": target, "progress": 1 - run.log_f() / f0, "fixations": fixed, "seconds": time.time() - t}
+        for sm in (0.05, 0.025, 0.0125):
+            run.sigma_m = sm
+            row[f"sigma_{sm}"] = linearity(run, 2000)
+        run.sigma_m = 0.05
+        res.append(row)
+        save("5b", res)
 
 
 def pilot6():
