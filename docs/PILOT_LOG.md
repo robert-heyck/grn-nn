@@ -22,6 +22,8 @@ and NOT decisions: DECISIONS.md and SPEC.md are unchanged by them unless approve
 | 8 | Pilot runs use one realization (seed 0) | Pilots only set scales | Add seeds |
 | 9 | Processed D1 network stored in `data/processed/d1/` | Same format as the full network | Move the folder |
 | 10 | "Typically differ by more than 10%" in pilot 5 read as median relative error | The spec does not define "typically" | Also reported: fraction above 10% |
+| 11 | Learning rates must pass the halving check: distance moved in W and b at matched progress within 10% of the half-rate run, at two or more checkpoints | The 100-step rule alone let through rates that blew up inside the first window (one step lost 44 in log F) | `agrees` in `scripts/pilots.py` |
+| 12 | Pilot 3 halves the rate (up to 5 times) and records it if a run diverges | One rate per mode may not suit every K | `pilot3` |
 
 ## Results
 

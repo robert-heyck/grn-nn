@@ -87,14 +87,25 @@ def fixed_lr(args, lr, mode, steps):
     return log["logF"], marks
 
 
-def pilot2(steps=3000):
-    """Largest steady learning rate per setting, with the halving check."""
+def agrees(full, half, tol=0.1):
+    """Halving check: distances moved (W and b) at matched progress agree within tol.
+
+    full, half: marks of fixed_lr at lr and lr / 2. Returns (agree, number of common marks).
+    Needs at least two common checkpoints, else False.
+    """
+    common = [k for k in full if k in half]
+    ok = all(abs(half[k][1][n] / max(full[k][1][n], 1e-12) - 1) <= tol for k in common for n in ("W", "b"))
+    return ok and len(common) >= 2, len(common)
+
+
+def pilot2(steps=3000, max_halvings=10):
+    """Largest rate that is steady AND unchanged by halving (SPEC section 8)."""
     res = []
-    for which, mode, K, top in (("full", 1, 8, 2.0), ("full", 2, 8, 2.0), ("full", 3, 64, 0.0625), ("d1", 3, 24, 1.0)):
+    for which, mode, K, top in (("full", 1, 8, 1.0), ("full", 2, 8, 0.25), ("full", 3, 64, 0.03125), ("d1", 3, 24, 0.5)):
         args = setup(which, mode, K)
-        entry = {"network": which, "mode": mode, "K": K, "info": args[-1], "tried": []}
-        lr, good = top, None
-        for _ in range(14):
+        entry = {"network": which, "mode": mode, "K": K, "info": args[-1], "tried": [], "chosen_lr": None}
+        lr, previous = top, None
+        for _ in range(max_halvings):
             t = time.time()
             try:
                 v, marks = fixed_lr(args, lr, mode, steps)
@@ -105,38 +116,44 @@ def pilot2(steps=3000):
                    "max_single_step_drop": float(max((a - b for a, b in zip(v, v[1:])), default=float("nan"))),
                    "marks": {str(k): m for k, m in marks.items()}}
             entry["tried"].append(row)
-            print(which, mode, K, "lr", lr, "rise", rise, "final", v[-1], flush=True)
-            if good is not None:
-                break  # this was the halved run
-            if rise <= 0.01:
-                good = row
+            if previous is not None and previous["row"]["window_rise"] <= 0.01:
+                ok, n = agrees(previous["marks"], marks)
+                previous["row"]["halving_ok"], previous["row"]["common_marks"] = ok, n
+                if ok:
+                    entry["chosen_lr"] = previous["row"]["lr"]
+            print(which, mode, K, "lr", lr, "rise", round(rise, 4), "final", v[-1], "chosen", entry["chosen_lr"], flush=True)
+            if entry["chosen_lr"] is not None:
+                break
+            previous = {"row": row, "marks": marks}
             lr /= 2
-        entry["chosen_lr"] = None if good is None else good["lr"]
-        if good is not None:
-            half = entry["tried"][-1]["marks"]
-            entry["halving_check"] = {
-                k: {n: half[k][1][n] / max(d, 1e-12) for n, d in m[1].items()}
-                for k, m in good["marks"].items() if k in half}
         res.append(entry)
         save(2, res)
 
 
 def pilot3():
-    """gamma = 0: every mode should be fit for every K."""
+    """gamma = 0: every mode should be fit for every K. Divergence is recorded, lr halved."""
     lrs = {(r["network"], r["mode"]): r["chosen_lr"] for r in json.loads((OUT / "pilot2.json").read_text())}
     res = []
     for mode in (1, 2, 3):
-        lr = lrs[("full", mode)]
-        if lr is None:
-            res.append({"mode": mode, "skipped": "no steady learning rate in pilot 2"})
+        if lrs[("full", mode)] is None:
+            res.append({"mode": mode, "skipped": "no valid learning rate in pilot 2"})
             continue
         for K in (1, 16, 128):
+            lr = lrs[("full", mode)]
             st, p, s, theta, tau, info = setup("full", mode, K, gamma=0.0)
+            row = {"mode": mode, "K": K, "info": info, "diverged_at": []}
             t = time.time()
-            _, log = train_gd.train(p, st, s, theta, tau, lr, mode, 0, target=-0.5)
-            res.append({"mode": mode, "K": K, "lr": lr, "final": log["final"], "reason": log["reason"],
-                        "steps": len(log["logF"]), "seconds": time.time() - t, "info": info})
-            print(res[-1], flush=True)
+            for _ in range(6):
+                try:
+                    _, log = train_gd.train(p, st, s, theta, tau, lr, mode, 0, target=-0.5)
+                    row |= {"lr": lr, "final": log["final"], "reason": log["reason"], "steps": len(log["logF"])}
+                    break
+                except FloatingPointError:
+                    row["diverged_at"].append(lr)
+                    lr /= 2
+            row["seconds"] = time.time() - t
+            res.append(row)
+            print(row, flush=True)
             save(3, res)
 
 
