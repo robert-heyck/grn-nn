@@ -41,3 +41,6 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-22 | Unsigned TF edges (20) dropped because the model needs a sign; confidence ? treated as weak when breaking cycles (Robert) |
 | 2026-11-22 | Regulation between alternative sigma factors included, subject to cycle breaking, self-loops removed (Robert) |
 | 2026-11-22 | Every TFSet entry is its own node, including complexes sharing a gene; designated subunit = the gene with the most regulators; non-designated subunit genes dropped unless they encode another TF (Robert) |
+| 2026-11-22 | One sigma54 node with its sigma factor edges plus RpoN's six repressive TF edges, to keep all data without duplicating sigma54 (Robert) |
+| 2026-11-22 | Cycle breaking: fewest edges into sigma factors, then fewest edges in total, then fewest strong or confirmed edges; closest to the minimal set the spec asks for (Robert) |
+| 2026-11-22 | Unregulated output genes excluded because their output cannot vary across environments; re-running mode 3 with them included is shelved for later (Robert) |
