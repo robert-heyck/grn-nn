@@ -66,3 +66,24 @@ reaching mean log F = -0.055, still improving, so D1 mode-3 capacity exceeds 24.
 ### Pilot 2, first pass: INVALID
 Kept as `pilot2_firstpass_invalid.json`. Rates passed the 100-step rule but failed the halving
 check, and pilot 3 diverged with one of them. Do not use.
+
+### Pilot 2 (learning rate, second pass)
+`pilot2.json`, 3,000 steps, delta/tau = 2, gamma = 0.5. A rate must pass the 100-step rule and
+the halving check (item 11).
+
+| Setting | Rate | Mean log F after 3,000 steps |
+| --- | --- | --- |
+| full, mode 1, K = 8 | 0.125 | -0.760 |
+| full, mode 2, K = 8 | 0.125 | -0.758 |
+| full, mode 3, K = 64 | 0.0039 | -0.795 |
+| D1, mode 3, K = 24 | 0.0625 | -0.724 |
+
+Larger rates often got further in 3,000 steps (D1 at 0.5: -0.319) but failed the halving check,
+so they follow different trajectories. None of these runs had converged. Each rate was
+chosen at one K and one realization.
+
+### Pilot 3 (gamma = 0): passed
+`pilot3.json`: modes 1, 2 and 3 all reach mean log F > -0.5 at K = 1, 16 and 128 (769, 763, 765
+steps in modes 1 and 2; 221-222 in mode 3). No divergence. About 14% of targets are clipped,
+so the realized delta/tau is 1.81, not 2. Runs stop at the criterion, so this shows they are
+fit, not how far they could go.
