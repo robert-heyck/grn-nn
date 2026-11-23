@@ -36,3 +36,8 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-22 | gamma reserved for the environment-specific fraction; degradation rate renamed Gamma, to remove a symbol clash (Robert) |
 | 2026-11-22 | Dual-sign draws use base seed 0 once, when the network file is built, so the initial network is fixed for all runs; processed network file stored as TSV plus JSON so it can be committed (Robert) |
 | 2026-11-22 | Output genes merged into one node if they share an operon and have identical regulators, signs (dual as its own category) and sigma factors, because they are identical in the model; TFs and sigma factors never merged; a merged group has one target and counts once in N\_out; dual signs drawn once per group after merging; D1's about 1000 genes counted before merging (Robert) |
+| 2026-11-22 | RegulonDB release 14.5.1 used, raw files committed unmodified in data/raw (Robert) |
+| 2026-11-22 | Regulators = TFs in TFSet plus the six alternative sigma factors; small RNAs, ppGpp and other regulatory proteins excluded because they mostly act after transcription or have no coding gene (Robert) |
+| 2026-11-22 | Unsigned TF edges (20) dropped because the model needs a sign; confidence ? treated as weak when breaking cycles (Robert) |
+| 2026-11-22 | Regulation between alternative sigma factors included, subject to cycle breaking, self-loops removed (Robert) |
+| 2026-11-22 | Every TFSet entry is its own node, including complexes sharing a gene; designated subunit = the gene with the most regulators; non-designated subunit genes dropped unless they encode another TF (Robert) |
