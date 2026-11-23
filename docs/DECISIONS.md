@@ -48,3 +48,7 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-23 | Missing sensors added only if well established and easily cited (no exhaustive literature search); other TFs without a recorded signal have no activity term; each phosphorylation-activated TF has its own signal (Robert) |
 | 2026-11-23 | Sensor signs from RegulonDB; only shared molecules checked, because signals are symmetric and only relative signs matter; ZntR, NikR and CueR (both signs listed) set positive, as are MetJ and MntR, where the sign is immaterial (Robert) |
 | 2026-11-23 | Sensor table approved as drafted (143 signals, 132 sensing nodes, ExuR keeps RegulonDB's sign for galacturonate): the aim is one fixed shared starting network, not exact biology (Robert) |
+| 2026-11-23 | Branches merged straight into main while Robert works alone; pull requests resume when Robert says collaborators have joined (Robert) |
+| 2026-11-23 | D1 network: 500 output nodes, 18 TFs (the most targets) and six sigma factors, from 242 / 1833^2 on the curated network, stated explicitly as not a genome-level law; outputs sampled with stream offset 8 (supersedes the 1000-gene entries) (Robert) |
+| 2026-11-23 | Mode 3 keeps the curated sensor links, new edges start at 0; learning-rate pilot: no 100-step window raises the loss by more than 1%, at most 20,000 steps (Robert) |
+| 2026-11-23 | Environment generator written by Robert with the model core, because the pilots need it (Robert) |

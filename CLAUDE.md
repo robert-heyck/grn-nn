@@ -98,6 +98,7 @@ runs/            raw run outputs — git-ignored, never committed
   | evaluation noise draws | 5 |
   | mini-batch sampling | 6 |
   | SSWM mutations and selection | 7 |
+  | D1 output sampling (data module) | 8 |
 
   Changing one stream must never change another.
 
@@ -113,8 +114,9 @@ runs/            raw run outputs — git-ignored, never committed
   Ask the human for the exact OneDrive path the first time.
 
 ### Git
-- One branch per module or task; merge to `main` through a pull request reviewed by one
-  other person. Commit messages say what changed and why.
+- One branch per module or task. While Robert works alone, branches are merged straight
+  into `main`; once Robert says collaborators have joined, through a pull request reviewed
+  by one other person. Commit messages say what changed and why.
 - Never commit `runs/`, `.venv/`, large binary files, or credentials.
 - Commit small result summaries and figures in `results/`.
 
@@ -124,4 +126,5 @@ runs/            raw run outputs — git-ignored, never committed
 | --- | --- | --- |
 | Data & network | RegulonDB parsing, pruning, acyclic ordering, sensor map, scaled-down D1 network | Robert |
 | Model core | forward pass, nonlinearity, noise, fitness estimators, gradient descent trainer, SSWM engine | Robert first, then shared |
-| Environments & experiments | environment generator, sweeps, metrics, logging, figures | collaborators |
+| Environment generator | signals and targets | Robert |
+| Experiments | sweeps, metrics, logging, figures | collaborators |
