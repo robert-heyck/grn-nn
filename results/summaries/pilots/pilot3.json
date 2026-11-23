@@ -1,0 +1,22 @@
+[
+ {
+  "mode": 1,
+  "K": 1,
+  "info": {
+   "delta": 25.688129554329176,
+   "gamma": 0.0,
+   "delta_over_tau": 2.0,
+   "realized_delta": 23.21046177825035,
+   "realized_gamma": NaN,
+   "clipped_fraction": 0.13584288052373159,
+   "ratio": 0.0,
+   "realized_ratio": NaN
+  },
+  "diverged_at": [],
+  "lr": 0.125,
+  "final": -0.4997105002403259,
+  "reason": "target",
+  "steps": 769,
+  "seconds": 30.51410984992981
+ }
+]

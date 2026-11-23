@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import math
+
 import torch
 
-from .fitness import log_fitness
-from .model import Structure, forward
+from .fitness import log_fitness, log_phi, noisy_log_fitness, sigmas
+from .model import Structure, forward, output_inputs, regulators_forward
 
 BATCH_OFFSET = 6  # random stream, CLAUDE.md
 STRUCTURAL = ("W", "b", "W_bar", "b_bar")
@@ -111,9 +113,6 @@ def evaluate_noisy(p, st, s, theta, tau, seed, S_eval=1024, chunk=64) -> tuple:
     The S_eval draws per environment depend only on the seed, so every call uses the same
     ones; they are processed in chunks to limit memory (SPEC section 6).
     """
-    from .fitness import log_phi, sigmas
-    from .model import output_inputs, regulators_forward
-
     gen, R, parts = torch.Generator().manual_seed(seed + EVAL_NOISE_OFFSET), st.n_reg, []
     with torch.no_grad():
         for _ in range(S_eval // chunk):
@@ -121,7 +120,7 @@ def evaluate_noisy(p, st, s, theta, tau, seed, S_eval=1024, chunk=64) -> tuple:
             x = regulators_forward(p, st, s, sigmas(p["u_eta"][:R]) * ze, sigmas(p["u_zeta"]) * zz)
             parts.append(log_phi(output_inputs(p, st, x), theta, sigmas(p["u_eta"][R:]), tau).sum(-1))
         u = torch.cat(parts, 1)
-        value = torch.logsumexp(u, 1) - torch.log(torch.tensor(float(u.shape[1])))
+        value = torch.logsumexp(u, 1) - math.log(u.shape[1])
         ess = torch.exp(2 * torch.logsumexp(u, 1) - torch.logsumexp(2 * u, 1)) / u.shape[1]
     return float(value.mean()), float(ess.min())
 
@@ -135,8 +134,6 @@ def train_noisy(p, st, s, theta, tau, lr, mode, seed, rho=1.0, S=64, batch=16, s
     Returns: (final parameters, log) with 'eval' rows (step, mean log F, min ESS fraction)
         and 'train_ess_min', the smallest training ESS / S seen.
     """
-    from .fitness import noisy_log_fitness
-
     p = {k: v.detach().clone().requires_grad_(True) for k, v in p.items()}
     noise = [p["u_eta"], p["u_zeta"]]
     groups = [{"params": [p[k] for k in STRUCTURAL], "lr": lr}, {"params": noise, "lr": rho * lr}]
