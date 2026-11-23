@@ -2,6 +2,8 @@
 
 Read this file at the start of every session. The full project specification is
 `docs/SPEC.md`; the running record of decisions is `docs/DECISIONS.md`.
+How the initial network was built is in `docs/CURATION.md`; load it with
+`grnnn.network.load_network("data/processed")` (formats: `data/processed/README.md`).
 
 ## What this project is
 
