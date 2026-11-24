@@ -35,6 +35,9 @@ def load(name, seed):
         return None
     with open(d / "scalars.csv") as f:
         rows = [(int(r["step"]), float(r["log_f"])) for r in csv.DictReader(f)]
+    # the final state is not in scalars.csv (logged before each step), so add it under its step number
+    result = json.loads((d / "result.json").read_text())
+    rows.append((result["steps"], result["final_log_f"]))
     return cfg, d, rows
 
 
