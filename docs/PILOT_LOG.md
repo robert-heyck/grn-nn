@@ -223,3 +223,65 @@ processes used too much memory). The results below are from the relaunch.
 | 18 | A finished run's folder is never overwritten; reruns are skipped | Protects data |
 | 19 | SSWM stops after 1,000 consecutive steps without a beneficial candidate | Safeguard against an endless loop |
 | 20 | The noisy evaluation goes through environments in blocks of 16 | At large K it would not fit in memory; same numbers |
+
+# Third round, 2026-11-24
+
+## Pilot 10: Adam learning rate under the drop rule
+
+- **Question:** which Adam rates never let log F on all environments fall more than 0.05 below its best?
+- **Setup:** rates 0.001, 0.003, 0.01, 0.03; 6,000 steps (3,000 with noise); delta/tau = 2, gamma = 0.5; one
+  seed. With noise, drops are measured only at the scheduled evaluations.
+- **Result without noise** (log F at the end; "first drop" = step where the drop first exceeds 0.05):
+
+  | Setting | 0.001 | 0.003 | 0.01 | 0.03 |
+  | --- | --- | --- | --- | --- |
+  | mode 1, K = 4 | -0.349 | -0.324 | **-0.315** | -0.314, drop 0.24 at step 1 |
+  | mode 2, K = 4 | -0.224 | -0.194 | **-0.185** | -0.174, drop 0.24 at step 1 |
+  | mode 3, K = 256 | **-0.380** | -0.355, drop 5.2 at step 1 | -0.368, drop 127 at step 1 | see `pilot10.json` |
+
+  Bold: largest rate that obeys the rule (0.01 in modes 1 and 2, 0.001 in mode 3).
+- **With noise** (K = 16): in mode 2 all rates obey the rule; in mode 3 only 0.001 does (largest drop 0.0499,
+  barely); 0.003 drops 0.07, 0.01 drops 0.65, and 0.03 got stuck at log F = -9.5. Run times
+  180-260 s for 3,000 steps, so about 60-85 ms per step including evaluations.
+
+## Pilot 10b: can noise help at these settings?
+
+- **Question:** noise in one output direction u raises log F only if the mismatch along u, squared and
+  averaged over environments, exceeds tau^2 (limit of small noise). Is that so after training?
+- **Result** (largest such value over all directions, in units of tau^2; above 1 means noise can help):
+
+  | Mode, K, delta/tau, gamma | start | after 1,500 Adam steps | log F then |
+  | --- | --- | --- | --- |
+  | 2, 4, 2, 0.5 | 2.0 | 0.18 | -0.21 |
+  | 2, 16, 2, 0.5 | 1.8 | 0.10 | -0.61 |
+  | 3, 16, 2, 0.5 | 1.8 | 0.007 | -0.005 |
+  | 2, 16, 3, 1 | 0.7 | 0.37 | -2.20 |
+  | 2, 64, 2, 0.5 | 1.7 | 0.04 | -0.78 |
+
+- **Reading:** noise can help at the start (the shift common to all environments) but not after training, at
+  or above capacity. Leftover mismatch is spread over many directions. Mean noise levels fell in the
+  noisy runs of pilot 10 (0.01 to 0.0003-0.005), except the run at 0.03 in mode 3, which froze.
+  Averages could hide single nodes with rising noise. So D3 as planned cannot show
+  permanent noise above capacity. Pilot 13 (running) searches for settings where noise helps.
+
+## Pilot 11: capacity of the D1 network (mode 3)
+
+- **Question:** largest K that Adam fits (log F > -0.5)? Adam at 0.003 (0.01 as a second try), because
+  plain gradient descent is slower. delta/tau = 2, gamma = 0.5 (kappa_eff = 1.54). "Fit" is the first
+  time log F crosses -0.5.
+- **Result:**
+
+  | K | 32 | 48 | 64 | 80 | 88 | 96 | 104 | 112 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | steps to fit | 453 | 751 | 1,207 | 2,337 | 6,252 | 11,638 | 29,698 | not in 30,000 (best -0.515) |
+
+  No sharp edge: the steps needed rise quickly with K, so "capacity" depends on the training time. The formula gives
+  25 / (1 - 1/1.54) = 71. Proposed D1 values: K = 48, 72, 96 (awaiting Robert).
+
+## Pilot 12: SSWM cost against K, and the random-16 arm
+
+- **Result** (float64, 2 threads): all environments 5.4, 8.3, 12.8 ms per step at K = 24, 48, 96; random 16:
+  4.1-4.8 ms at any K. 300,000 fixations take about 27, 41, 64 minutes with all environments.
+- **Random 16, K = 48:** after 298,865 steps log F = -0.696, from -0.760 at 27,500 (common-shift level about
+  -0.78). Largest drop below the best so far, checked every 500 steps: 0.003. Very slow; no
+  all-environments run of the same length exists at this K, so the cause is not established.

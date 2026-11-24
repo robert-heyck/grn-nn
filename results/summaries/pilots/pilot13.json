@@ -1,0 +1,31 @@
+{
+ "screen": [
+  {
+   "mode": 2,
+   "K": 2,
+   "delta_over_tau": 2,
+   "gamma": 0.5,
+   "lr": 0.01,
+   "info": {
+    "delta": 25.688129554329176,
+    "gamma": 0.5,
+    "D": 2.0,
+    "kappa": 2.0,
+    "D_eff": 1.7964758194922643,
+    "kappa_eff": 1.6124138372143424,
+    "clipped_fraction": 0.14811783960720132
+   },
+   "logF": -0.00984359160065651,
+   "max_drop": 0.001380525529384613,
+   "top_eigenvalue": 0.019398092734036136,
+   "max_gain_transcription": 8.370820679873036e-10,
+   "max_gain_activity": 0.0,
+   "max_gain_output": -3.4809848440232384e-10,
+   "n_positive_transcription": 1,
+   "n_positive_activity": 0,
+   "n_positive_output": 0,
+   "seconds": 75.97526288032532
+  }
+ ],
+ "noisy": []
+}
