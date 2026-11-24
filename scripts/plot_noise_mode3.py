@@ -15,9 +15,15 @@ RAW, OUT = Path("runs/pilot16"), Path("results/figures")
 BLUE, ORANGE, INK, MUTED, RULE = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e", "#d9d8d3"
 TITLES = {"d1_K16_dt16_g1.0": "D1, K = 16 (below)", "d1_K24_dt16_g1.0": "D1, K = 24 (near)", "d1_K32_dt16_g1.0": "D1, K = 32 (above)",
           "full_K224_dt40_g1.0": "full, K = 224 (above)"}
+SEEDED = {f"d1_K{K}_dt16_g1.0_s{s}": f"D1, K = {K}, seed {s}" for K in (16, 24) for s in (100, 200)}
 plt.rcParams.update({"font.size": 9, "text.color": INK, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED})
 
 if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1:] == ["seeds"]:
+        TITLES = {"d1_K16_dt16_g1.0": "D1, K = 16, seed 0", "d1_K24_dt16_g1.0": "D1, K = 24, seed 0"} | SEEDED
+    name = "pilot16_seeds" if sys.argv[1:] == ["seeds"] else "pilot16_trajectories"
     tags = [t for t in TITLES if (RAW / f"noisy_{t}.npz").exists() and (RAW / f"clean_{t}.npz").exists()]
     fig, axes = plt.subplots(3, len(tags), figsize=(4.4 * len(tags) + 0.8, 9), sharex="col", squeeze=False, layout="constrained")
     for j, tag in enumerate(tags):
@@ -45,5 +51,5 @@ if __name__ == "__main__":
         ax.set_xscale("log")
         ax.set_xlim(1, None)
     fig.suptitle("Mode 3, large fast noise (start σ = 0.5, ρ = 10), γ = 1: fitness and the noise of every regulator", fontsize=12, x=0.01, ha="left")
-    fig.savefig(OUT / "pilot16_trajectories.png", dpi=150)
-    print(OUT / "pilot16_trajectories.png", tags)
+    fig.savefig(OUT / f"{name}.png", dpi=150)
+    print(OUT / f"{name}.png", tags)

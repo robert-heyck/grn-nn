@@ -1,0 +1,15 @@
+K: 128
+c: 0.7
+deliverable: D2
+delta_over_tau: 2
+env_seed: 0
+gamma: 0.5
+lr: 0.001
+max_steps: 6000
+method: adam
+mode: 3
+network: full
+owner: Robert
+snapshots: minimal
+stop_rule: false
+target: -0.5

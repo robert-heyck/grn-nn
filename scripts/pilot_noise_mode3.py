@@ -5,7 +5,8 @@ Settings: D1 network K = 16, 24, 32 at delta/tau = 16 (below, near, above its ca
 large targets); then the full network, mode 3, K = 224 at delta/tau = 40 (above its capacity of
 about 212). Saves every regulator's noise every 10 steps and, at each evaluation, the noisy log F and
 the log F of the averaged outputs (fitness.mean_only_log_fitness). Finished runs are skipped.
-Usage: python scripts/pilot_noise_mode3.py d1 | full
+"seeds": two more seeds (targets, signals and noise draws) of the first two settings.
+Usage: python scripts/pilot_noise_mode3.py d1 | full | seeds
 Output: runs/pilot16/*.npz and results/summaries/pilots/pilot16.json.
 """
 import json
@@ -24,7 +25,9 @@ RAW = Path("runs/pilot16")
 RAW.mkdir(parents=True, exist_ok=True)
 EVERY, SIGMA0, RHO = 10, 0.5, 10
 SETTINGS = {"d1": [("d1", K, 16, 1.0, 1e-3, 6000, 128, 2048, 100) for K in (16, 24, 32)],
-            "full": [("full", 224, 40, 1.0, 3e-4, 4000, 128, 256, 100)]}
+            "full": [("full", 224, 40, 1.0, 3e-4, 4000, 128, 256, 100)],
+            "seeds": [("d1", K, 16, 1.0, 1e-3, 6000, 128, 2048, 100, seed) for seed in (100, 200) for K in (16, 24)],
+            "smoke": [("d1", 4, 16, 1.0, 1e-3, 30, 8, 64, 10, 700)]}
 out = P.OUT / "pilot16.json"
 res = json.loads(out.read_text()) if out.exists() else []
 
@@ -36,15 +39,15 @@ def note(row):
     out.write_text(json.dumps(res, indent=1) + "\n")
 
 
-def run(which, K, dt, g, lr, steps, S, S_eval, eval_every):
+def run(which, K, dt, g, lr, steps, S, S_eval, eval_every, seed=0):
     """Noise-free and noisy run of one setting."""
-    tag = f"{which}_K{K}_dt{dt}_g{g}"
-    st, p, s, th, tau, info = P.setup(which, 3, K, dt=dt, gamma=g)
+    tag = f"{which}_K{K}_dt{dt}_g{g}" + (f"_s{seed}" if seed else "")
+    st, p, s, th, tau, info = P.setup(which, 3, K, dt=dt, gamma=g, seed=seed)
     f = RAW / f"clean_{tag}.npz"
     if not f.exists():
         t = time.time()
         try:
-            _, log = train_gd.train(p, st, s, th, tau, lr, 3, 0, max_steps=steps, stop_rule=False, optimizer="adam")
+            _, log = train_gd.train(p, st, s, th, tau, lr, 3, seed, max_steps=steps, stop_rule=False, optimizer="adam")
             v = np.array(log["logF"])
             np.savez_compressed(f, steps=np.arange(0, steps, EVERY), logF=v[::EVERY])
             note({"run": "noise-free", "setting": tag, "start": float(v[0]), "end": log["final"], "max_drop": P.drops(list(v))[0], "seconds": time.time() - t, "info": info})
@@ -64,10 +67,10 @@ def run(which, K, dt, g, lr, steps, S, S_eval, eval_every):
                 zeta.append(fitness.sigmas(q["u_zeta"])[st.senses].cpu().numpy().copy())
 
     def on_eval(step, value, ess, q):
-        mean_only.append((step, fitness.mean_only_log_fitness(q, st, s, th, tau, 0)))
+        mean_only.append((step, fitness.mean_only_log_fitness(q, st, s, th, tau, seed)))
 
     try:
-        q, log = train_gd.train_noisy(p, st, s, th, tau, lr, 3, 0, rho=RHO, optimizer="adam", steps=steps, eval_every=eval_every, callback=cb,
+        q, log = train_gd.train_noisy(p, st, s, th, tau, lr, 3, seed, rho=RHO, optimizer="adam", steps=steps, eval_every=eval_every, callback=cb,
                                       on_eval=on_eval, S=S, S_eval=S_eval)
         ev = np.array([(e[0], e[1], e[2]) for e in log["eval"]])
         quiet = {k: v.clone() for k, v in q.items()}
