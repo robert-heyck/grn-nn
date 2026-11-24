@@ -5,7 +5,7 @@ DECISIONS.md and SPEC.md are unchanged by it. Every pilot used one random seed.
 
 ## To do later
 
-- **Robert: create the shared data folder (OneDrive or Google Drive) before sharing the repo with collaborators.**
+- **REMIND ROBERT, when the results of pilots 10-12 are pushed and the repo is about to be shared: create the shared OneDrive folder first.**
 - Robert: say when collaborators have joined, so pull requests resume (CLAUDE.md, Git).
 - Redraw the network figure so it reads as a sparse neural network.
 
@@ -211,3 +211,15 @@ processes used too much memory). The results below are from the relaunch.
   (pilot 4). Adam's runs were not held to the drop rule.
 - **Note on D1:** plain gradient descent reached -0.012 on the GPU in 31 minutes; the best SSWM run
   reached -0.045 in 45 minutes on one core. Not a like-for-like comparison.
+
+# Run logger (2026-11-24), choices to review
+
+| # | Choice | Why |
+| --- | --- | --- |
+| 14 | `scalars.csv` (log F, running minimum, progress) has every step or fixation; the slower quantities (distances from start, sign flips, weights at zero, number of fit environments) go in `structure.csv` every 10 steps or 100 fixations | The spec asks for all of them every step, which slows runs |
+| 15 | For D3, log F is logged at the evaluations only; `training.csv` has the training estimate and noise levels at every step | Follows the evaluation schedule you approved |
+| 16 | `env_seed` sets the environments, the run seed everything else, so repeats share environments | D1's repeats must be comparable |
+| 17 | Gradient descent repeats perturb only the initially nonzero weights (1% of c); new mode 3 edges start at exactly 0 | The spec says new edges start at 0 |
+| 18 | A finished run's folder is never overwritten; reruns are skipped | Protects data |
+| 19 | SSWM stops after 1,000 consecutive steps without a beneficial candidate | Safeguard against an endless loop |
+| 20 | The noisy evaluation goes through environments in blocks of 16 | At large K it would not fit in memory; same numbers |
