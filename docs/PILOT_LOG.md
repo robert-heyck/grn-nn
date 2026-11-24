@@ -415,6 +415,6 @@ processes used too much memory). The results below are from the relaunch.
   | 24 | +3.8, +5.3, +4.1 | 1,100, 1,200, 1,400 | -2.1, -3.2, -3.1 |
 
   In all six runs, noise first helps and then holds the network back; one or two transcription and one or two activity levels stay above 1 at the end, the rest decay. The log F of the
-  noisy averages without spread is 15-25 lower at the end than the noisy log F, so the lead is carried by spread (hedging), at least by this measure.
+  noisy averages without spread is 12-25 lower at the end than the noisy log F, so the lead is carried by spread (hedging), at least by this measure.
 - **Limits:** effective sample size of the evaluation about 0.4-1% of 2,048 (a median of about 8-22 draws), so values are uncertain; the runs had not converged; D3 was
   to use the full network.
