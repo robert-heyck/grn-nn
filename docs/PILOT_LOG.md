@@ -357,3 +357,26 @@ processes used too much memory). The results below are from the relaunch.
 - **Limits:** one seed. In mode 3 the effective sample size was 0.04-3% of 4,096 (about 2-100 draws) over most of the
   run, so log F there is still uncertain. The noise-free mode 3 run still drops by up to 3.5 in single steps at 0.0003.
   Noise levels at 10 at the end: 4 transcription, 2 activity (mode 2), 1 transcription (mode 3).
+
+## Pilot 16 (D1 part): noise in mode 3 at large targets
+
+- **Test:** D1 network, mode 3, gamma = 1, delta/tau = 16 (starting log F about -64), Adam 0.001, 6,000 steps, one seed; K = 16, 24, 32;
+  noise-free against large fast noise (start 0.5, rho = 10). Figure: `results/figures/pilot16_trajectories.png`. Orange curve = log F if
+  each output sat at its noisy average without spread (`fitness.mean_only_log_fitness`).
+- **None of the three K is fit at these targets** (noise-free log F after 6,000 steps: -1.8, -3.8, -9.5, all still improving), so the
+  planned labels "below / near / above capacity" do not apply; they only order the difficulty.
+- **Result** (log F, noise-free / noisy / averages without spread):
+
+  | K | step 500 | step 1,000 | step 6,000 |
+  | --- | --- | --- | --- |
+  | 16 | -40.1 / -32.6 / -44.7 | -18.4 / -16.8 / -43.1 | -1.8 / -2.4 / -17.0 |
+  | 24 | -48.0 / -48.1 / -48.0 | -41.3 / -37.9 / -42.3 | -3.8 / -5.9 / -18.3 |
+  | 32 | -48.1 / -48.2 / -48.2 | -44.0 / -43.9 / -43.9 | -9.5 / -9.5 / -9.5 |
+
+  K = 16 and 24: noise is ahead for a while, as in mode 3 on the full network, then behind. One or two transcription levels and up to four
+  activity levels rise to about 10 (the maximum) after step 300-600 and stay high; the others decay. The noisy log F is far above the
+  averages-only value (by 14.6 and 12.4 at the end), so the spread itself carries fitness: this is hedging, not a mean shift. K = 32: all
+  noise decays and noise makes no difference.
+- **Reading:** noise was used where the targets were easier, not where they were hardest. With noise switched off at the end log F is
+  -21.0 and -21.2 (K = 16, 24), so the noisy networks depend on it.
+- **Limits:** one seed, no convergence; effective sample size in the noisy runs at K = 16 and 24 was about 0.1-3% of 2,048 (about 2-60 draws).
