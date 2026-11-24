@@ -135,14 +135,15 @@ def mean_level(u) -> float:
 
 
 def train_noisy(p, st, s, theta, tau, lr, mode, seed, rho=1.0, S=64, batch=16, steps=1500,
-                optimizer="sgd", eval_every=None, callback=None, on_eval=None) -> tuple:
+                optimizer="sgd", eval_every=None, callback=None, on_eval=None, S_eval=1024) -> tuple:
     """Gradient descent with evolvable noise, fixed number of steps (SPEC sections 6 and 8).
 
     Args as in train; p must contain u_eta, u_zeta; rho: relative rate of noise parameters;
         S: upstream draws per environment, fresh every step; eval_every: steps between
         fixed-set evaluations, or None for the SPEC section 9 schedule (every 10 up to step
         500, then every 100); callback(step, training estimate, p) each step, before the
-        update; on_eval(step, value, ess, p) at each evaluation.
+        update; on_eval(step, value, ess, p) at each evaluation; S_eval: evaluation draws per
+        environment (1024 in the spec; smaller only in pilots).
     Returns: (final parameters, log) with 'eval' rows (step, mean log F, min ESS fraction);
         'train_ess_min', the smallest training ESS / S; 'train' (per step: training estimate
         of mean log F on that step's environments); 'levels' rows (step, geometric mean noise
@@ -159,7 +160,7 @@ def train_noisy(p, st, s, theta, tau, lr, mode, seed, rho=1.0, S=64, batch=16, s
         due = (10 if step < 500 else 100) if eval_every is None else eval_every
         if step % due == 0 or step == steps:
             log["levels"].append((step, mean_level(p["u_eta"][: st.n_reg]), mean_level(p["u_zeta"][st.senses]), mean_level(p["u_eta"][st.n_reg :])))
-            log["eval"].append((step, *evaluate_noisy(p, st, s, theta, tau, seed)))
+            log["eval"].append((step, *evaluate_noisy(p, st, s, theta, tau, seed, S_eval=S_eval)))
             if on_eval is not None:
                 on_eval(step, *log["eval"][-1][1:], p)
         if step == steps:
