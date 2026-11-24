@@ -151,11 +151,11 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 
 ### Gradient descent
 
-- **Mini-batch, no momentum, everywhere.** Each step uses B = 16 environments drawn uniformly at random from the K, independently of previous steps (full batch when K <= 16). Biologically: a population meets a random sequence of environments, B per generation. The expected mini-batch gradient equals the full gradient, so the objective is unchanged.
+- **Mini-batch, everywhere; no momentum in D1.** Each step uses B = 16 environments drawn uniformly at random from the K, independently of previous steps (full batch when K <= 16). Biologically: a population meets a random sequence of environments, B per generation. The expected mini-batch gradient equals the full gradient, so the objective is unchanged.
 - **Learning rate.** The largest rate at which log F on the full environment set never falls more than 0.05 below its best value so far (0.05 is provisional). A path unchanged by halving is not required.
 - **Convergence and stopping.** At a constant learning rate, mini-batch updates keep fluctuating around the optimum with parameter variance about lr x V / (2 lambda) (V = mini-batch gradient variance, lambda = curvature; Mandt, Hoffman & Blei, JMLR 2017). Procedure: run until the mean evaluation log F over consecutive windows of 500 steps improves by less than 1e-4 (plateau); record that value as the fluctuating-environment fitness; then halve the learning rate and wait for a new plateau, up to 4 halvings. Capacity and all endpoint comparisons use the final state. A maximum step count is a safeguard. The step-down is a measurement device, not a biological claim.
 - **Noise parameters (D3).** Relative learning rate rho = (step size for u = log sigma) / (step size for structural parameters), default 1, with D3 repeated at 0.1 and 10. Biologically rho is the ratio of mutational variance in noise levels to that in wiring (Lande equation), which is unknown; claims about noise use during adaptation are made only if they hold across all three values, otherwise reported as a function of rho.
-- **Adam pilot.** Adam (Kingma & Ba, ICLR 2015) is tried only as a pilot on three settings (mode 3 near capacity, mode 1 at moderate K, one D3 setting with noise). Switch, for the affected deliverable, only if Adam's final mean log F is better by more than 0.05 anywhere; consider switching if plain gradient descent needs more than 10 times the wall-clock time; otherwise keep plain gradient descent. D1 always uses plain gradient descent (Adam's per-parameter normalization and momentum have no SSWM counterpart).
+- **Optimizer.** Plain gradient descent in D1 (Adam's per-parameter rescaling and momentum have no SSWM counterpart); Adam (Kingma & Ba, ICLR 2015) in D2-D4. Reason: at the largest rate allowed by the drop rule, plain gradient descent did not fit full mode 1 (K = 4) or mode 3 (K = 256) in 60,000 steps, 41 and 53 minutes; Adam fit them in under 100 seconds. Adam's learning rate must still be scanned under the drop rule.
 - **Precision.** float32 for gradient descent, float64 for SSWM (see the GPU note in section 11).
 
 ### Architecture modes
@@ -166,9 +166,9 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 
 ### SSWM (D1 only; adapted from two\_layer\_model.py)
 
-- **Mutations.** One parameter, chosen uniformly among all mutable parameters (edge weights in the mask, sensor weights, both bias types), changed by sigma\_m x N(0,1), with the same sigma\_m = 0.05 for all. Additive, so zero weights can become nonzero (a new edge) and signs can cross zero. Uniform choice and equal size make the mutational covariance proportional to the identity, matching plain gradient descent. Mutation size is settled by pilot 5 (section 10). No deletion mutations in the main runs.
+- **Mutations.** One parameter, chosen uniformly among all mutable parameters (edge weights in the mask, sensor weights, both bias types), changed by sigma\_m x N(0,1), with the same sigma\_m for all. Provisional schedule, to be tested by pilot: sigma\_m starts at 0.2 and is halved whenever a step finds no beneficial candidate, up to 4 times. Additive, so zero weights can become nonzero (a new edge) and signs can cross zero. Uniform choice and equal size make the mutational covariance proportional to the identity, matching plain gradient descent. Mutation size is settled by pilot 5 (section 10). No deletion mutations in the main runs.
 - **Step.** Draw 256 candidate mutations; of the beneficial ones, fix one with probability proportional to its gain in log F (Kimura fixation probability, about 2s). The gain is measured on all K environments (full-batch arm) or on the step's 16 (mini-batch arm). No deleterious fixation. No Gillespie clock (trajectories are compared by progress p).
-- **Stopping.** A step with no beneficial candidate counts as a plateau (in the mini-batch arm, after 10 consecutive such steps). Otherwise the same windowed rule as gradient descent over fixations; halve sigma\_m at each plateau up to 4 times; stop after the last; maximum fixation count as a safeguard.
+- **Stopping (provisional).** Each D1 SSWM run is capped at 300,000 fixations. Methods are compared mainly at matched progress p up to 0.9; runs at the cap are reported as not converged. The cap is set by run time (about 40-45 minutes at K = 24), not by theory.
 - **Why SSWM and gradient descent should agree on average.** For a mutation delta on parameter k with gradient g\_k, the gain is about g\_k delta and the fixation weight max(g\_k delta, 0), so the expected displacement per fixation is proportional to g\_k sigma\_m^2 / 2: SSWM moves along the gradient on average (the Lande equation, Evolution 1979). Differences come from one parameter changing at a time, finite steps, and fluctuations, which can carry SSWM to different members of a family of equally fit solutions.
 
 ## 9. Experiments and measurements
@@ -217,8 +217,9 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 - Shelved, only if time allows: re-run mode 3 with the unregulated output genes included, to see which regulatory interactions are favored to develop.
 - The D2 grid of (delta / tau, gamma, K) and the D3 settings, after the pilots show the capacity scale.
 - Maximum step and fixation counts.
-- SSWM stopping rule: to be chosen from the pilot curves; a run is long enough if doubling its length changes the final log F by less than the spread between seeds.
-- Adam or plain gradient descent for D2-D4: decided after a longer plain run shows whether it is slow or stuck.
+- SSWM schedule and cap are provisional until the schedule pilot is done.
+- Before Adam is used in D2-D4: a learning-rate scan under the drop rule in modes 1-3 and with noise (priority).
+- D1's K values need its measured mode-3 capacity, which is not measured yet.
 
 **Pilots, before the main experiments:**
 
@@ -319,3 +320,6 @@ grn-nn/
 | 2026-11-23 | D1 run at two learning rates and two mutation sizes; D3 repeats one setting at half the learning rate, so method and step-size effects can be separated (Robert) |
 | 2026-11-23 | Clipping reported through D, kappa and their values on clipped targets, D_eff and kappa_eff (delta, gamma and tau are constants) (Robert) |
 | 2026-11-23 | Adam or plain for D2-D4 left open until a longer plain run; SSWM stopping rule left open until pilot curves exist (Robert) |
+| 2026-11-23 | Adam for D2-D4, plain gradient descent for D1, because plain was slow (full mode 1) or stuck (full mode 3) while Adam fit in under 100 s; conditional on scanning Adam's learning rate under the drop rule, including mode 2 and the noisy setting (Robert) |
+| 2026-11-23 | Provisional: SSWM mutation size starts at 0.2 and is halved when a step finds no beneficial candidate, up to 4 times; schedule to be tested (Robert) |
+| 2026-11-23 | Provisional: D1 SSWM runs capped at 300,000 fixations and compared mainly at matched progress up to p = 0.9; runs at the cap reported as not converged (Robert) |

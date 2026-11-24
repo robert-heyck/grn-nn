@@ -5,6 +5,8 @@ DECISIONS.md and SPEC.md are unchanged by it. Every pilot used one random seed.
 
 ## To do later
 
+- **Robert: create the shared data folder (OneDrive or Google Drive) before sharing the repo with collaborators.**
+- Robert: say when collaborators have joined, so pull requests resume (CLAUDE.md, Git).
 - Redraw the network figure so it reads as a sparse neural network.
 
 ## Terms used below

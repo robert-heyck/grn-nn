@@ -59,3 +59,6 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-23 | D1 run at two learning rates and two mutation sizes; D3 repeats one setting at half the learning rate, so method and step-size effects can be separated (Robert) |
 | 2026-11-23 | Clipping reported through D, kappa and their values on clipped targets, D_eff and kappa_eff (delta, gamma and tau are constants) (Robert) |
 | 2026-11-23 | Adam or plain for D2-D4 left open until a longer plain run; SSWM stopping rule left open until pilot curves exist (Robert) |
+| 2026-11-23 | Adam for D2-D4, plain gradient descent for D1, because plain was slow (full mode 1) or stuck (full mode 3) while Adam fit in under 100 s; conditional on scanning Adam's learning rate under the drop rule, including mode 2 and the noisy setting (Robert) |
+| 2026-11-23 | Provisional: SSWM mutation size starts at 0.2 and is halved when a step finds no beneficial candidate, up to 4 times; schedule to be tested (Robert) |
+| 2026-11-23 | Provisional: D1 SSWM runs capped at 300,000 fixations and compared mainly at matched progress up to p = 0.9; runs at the cap reported as not converged (Robert) |
