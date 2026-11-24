@@ -320,3 +320,24 @@ processes used too much memory). The results below are from the relaunch.
 - **Reading:** a gain of 0.016 is a rise in log F of 0.016 only if the noise variance were 1; at the starting level 0.01 (variance
   1e-4) it is negligible, and noise would have to grow 100-fold in under 100 steps, which Adam at these rates cannot do.
   Part of the early gain may come from noise shifting the mean (curvature), not from spreading bets; not separated.
+
+## Pilot 15: larger targets with large, fast noise
+
+- **Question:** does noise become useful with a low starting fitness (about -100), large starting noise and fast noise?
+- **Test:** full network, K = 16, delta/tau = 19, gamma = 0.5, 2,000 Adam steps, one seed. Modes 2 (Adam 0.01) and 3 (0.001);
+  noise-free, small slow noise (start 0.01, rho = 1), large fast noise (start 0.5, rho = 10). Figure:
+  `results/figures/pilot15_trajectories.png`. (An initial sweep of 28 runs, mode 2 only, was stopped at Robert's request.)
+- **Result** (log F noisy minus noise-free):
+  - Small slow noise: no effect in either mode; levels fall from 0.01.
+  - Large fast noise, mode 2: +5.2 at step 20, +2.7 at 40, 0 at 60, then -2.5 for the rest of the run.
+  - Large fast noise, mode 3: about -1 until step 200, **+5 to +7 at steps 300-600**, 0 at 800, -3.8 at 1,000. That is while the
+    noise-free run sits at the common-shift plateau (-39 to -37 at steps 40-200) and then escapes it. Some TF noise levels rise
+    (20 of 248 transcription, 8 activity, above twice their start) over those same steps, then the mean falls.
+  - Noise did not persist usefully: at the end noise-free is better in both modes (mode 2: -32.5 against -35.2; mode 3: -0.53
+    against -1.57).
+- **Bug found here:** levels reaching the maximum (10) stayed there because the clip had zero gradient. Fixed afterward
+  (log sigma is now clipped after each step; test added). In these runs 15 transcription and 7 activity levels (mode 2) and 4
+  transcription (mode 3) were stuck at 10 at the end, so the late part of the large-noise runs is not trustworthy.
+- **Evaluation quality:** effective sample size in mode 3 fell to 0.4% of 256 draws (about 1 draw) at steps 240-1,200, so log F
+  there is estimated from very few effective draws. The spec asks for more draws when this is below 25%; not done here.
+  Mode 3 noise-free also drops by several units in single steps, so the rate 0.001 breaks the drop rule at this delta/tau.

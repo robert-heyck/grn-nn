@@ -1,11 +1,9 @@
 """Pilot 15: can noise be made useful by larger targets, larger starting noise and faster noise?
 
-Full network, mode 2, K = 4 (below capacity) and 16 (above), Adam at 0.01, one seed. delta/tau is at
-most 19 so that the starting log F is not below about -100. Run from the repo root.
-Stage 1: gain of a little noise per node at the start and end of noise-free training.
-Stage 2: training with evolvable noise (starting level sigma0, relative rate rho) against the
-noise-free run. Every regulator's noise is saved every 10 steps. Finished runs are skipped, so the
-script can be restarted. Evaluation uses 256 draws (spec: 1024) to save time.
+Full network, K = 16, delta/tau = 19 (starting log F about -100), gamma = 0.5, Adam, one seed, in
+modes 2 and 3. Noise-free run, small slow noise (sigma0 = 0.01, rho = 1) and large fast noise (0.5, 10).
+Every regulator's noise is saved every 10 steps. Finished runs are skipped, so the script can be
+restarted. Evaluation uses 256 draws (spec: 1024) to save time. Run from the repo root.
 Output: runs/pilot15/*.npz (not in git) and results/summaries/pilots/pilot15.json.
 """
 import json
@@ -22,7 +20,8 @@ from grnnn import fitness, model, train_gd
 
 RAW = Path("runs/pilot15")
 RAW.mkdir(parents=True, exist_ok=True)
-STEPS, LR, EVERY = 2000, 1e-2, 10
+STEPS, EVERY = 2000, 10
+LR = {2: 1e-2, 3: 1e-3}  # largest Adam rates obeying the drop rule in pilot 10
 out = P.OUT / "pilot15.json"
 res = json.loads(out.read_text()) if out.exists() else {"stage1": [], "stage2": []}
 
@@ -32,18 +31,18 @@ def save():
     out.write_text(json.dumps(res, indent=1) + "\n")
 
 
-def clean(K, dt, g):
+def clean(mode, K, dt, g):
     """Noise-free run of a setting: log F every EVERY steps, and gains at start and end."""
-    f = RAW / f"clean_K{K}_dt{dt}_g{g}.npz"
+    f = RAW / f"clean_m{mode}_K{K}_dt{dt}_g{g}.npz"
     if f.exists():
         return np.load(f)
-    st, p, s, th, tau, info = P.setup("full", 2, K, dt=dt, gamma=g)
+    st, p, s, th, tau, info = P.setup("full", mode, K, dt=dt, gamma=g)
     t = time.time()
     g0 = fitness.noise_gains(p, st, s, th, tau)
-    q, log = train_gd.train(p, st, s, th, tau, LR, 2, 0, max_steps=STEPS, stop_rule=False, optimizer="adam")
+    q, log = train_gd.train(p, st, s, th, tau, LR[mode], mode, 0, max_steps=STEPS, stop_rule=False, optimizer="adam")
     g1 = fitness.noise_gains(q, st, s, th, tau)
     act = st.senses
-    res["stage1"].append({"K": K, "delta_over_tau": dt, "gamma": g, "info": info, "logF_start": log["logF"][0], "logF_end": log["final"],
+    res["stage1"].append({"mode": mode, "K": K, "delta_over_tau": dt, "gamma": g, "info": info, "logF_start": log["logF"][0], "logF_end": log["final"],
                           "seconds": time.time() - t,
                           **{f"gain_{w}_{n}": float((x[n] if n != "activity" else x[n][act]).max())
                              for w, x in (("start", g0), ("end", g1)) for n in ("transcription", "activity", "output")}})
@@ -53,12 +52,12 @@ def clean(K, dt, g):
     return np.load(f)
 
 
-def noisy(K, dt, g, sigma0, rho):
+def noisy(mode, K, dt, g, sigma0, rho):
     """Run with evolvable noise; save fitness and every regulator's noise over time."""
-    f = RAW / f"noisy_K{K}_dt{dt}_g{g}_s{sigma0}_r{rho}.npz"
+    f = RAW / f"noisy_m{mode}_K{K}_dt{dt}_g{g}_s{sigma0}_r{rho}.npz"
     if f.exists():
         return
-    st, p, s, th, tau, info = P.setup("full", 2, K, dt=dt, gamma=g)
+    st, p, s, th, tau, info = P.setup("full", mode, K, dt=dt, gamma=g)
     p = model.init_params(st, P.C, noise=True, sigma0=sigma0)
     steps, eta, zeta, omean, omax, t = [], [], [], [], [], time.time()
 
@@ -72,9 +71,9 @@ def noisy(K, dt, g, sigma0, rho):
                 omean.append(float(sig[st.n_reg :].mean()))
                 omax.append(float(sig[st.n_reg :].max()))
 
-    row = {"K": K, "delta_over_tau": dt, "gamma": g, "sigma0": sigma0, "rho": rho}
+    row = {"mode": mode, "K": K, "delta_over_tau": dt, "gamma": g, "sigma0": sigma0, "rho": rho}
     try:
-        q, log = train_gd.train_noisy(p, st, s, th, tau, LR, 2, 0, rho=rho, optimizer="adam", steps=STEPS, eval_every=20, callback=cb, S_eval=256)
+        q, log = train_gd.train_noisy(p, st, s, th, tau, LR[mode], mode, 0, rho=rho, optimizer="adam", steps=STEPS, eval_every=20, callback=cb, S_eval=256)
         quiet = {k: v.clone() for k, v in q.items()}
         quiet["u_eta"], quiet["u_zeta"] = quiet["u_eta"] * 0 - 50, quiet["u_zeta"] * 0 - 50
         ev = np.array([(e[0], e[1], e[2]) for e in log["eval"]])
@@ -92,21 +91,11 @@ def noisy(K, dt, g, sigma0, rho):
 
 
 def main():
-    """Stage 2 at the largest targets first (the informative part), then stage 1."""
-    for K in (4, 16):
-        for g in (1.0, 0.5):
-            clean(K, 19, g)
-    for K, g in ((16, 1.0), (4, 1.0), (16, 0.5), (4, 0.5)):
-        for sigma0 in (0.01, 0.1, 0.5):
-            for rho in (1, 10):
-                noisy(K, 19, g, sigma0, rho)
-    for dt in (8, 12, 16):
-        for g in (1.0, 0.5):
-            for K in (4, 16):
-                clean(K, dt, g)
-    for sigma0, rho in ((0.1, 10), (0.5, 10)):
-        for K in (4, 16):
-            noisy(K, 12, 1.0, sigma0, rho)
+    """Five runs (one of them done earlier): modes 2 and 3 at delta/tau = 19, gamma = 0.5, K = 16."""
+    for mode in (2, 3):
+        clean(mode, 16, 19, 0.5)
+        for sigma0, rho in ((0.01, 1), (0.5, 10)):
+            noisy(mode, 16, 19, 0.5, sigma0, rho)
     print("done", flush=True)
 
 

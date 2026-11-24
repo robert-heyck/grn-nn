@@ -6,7 +6,7 @@ import math
 
 import torch
 
-from .fitness import log_fitness, log_phi, noisy_log_fitness, sigmas
+from .fitness import SIGMA_MAX, SIGMA_MIN, log_fitness, log_phi, noisy_log_fitness, sigmas
 from .model import Structure, forward, output_inputs, regulators_forward
 
 BATCH_OFFSET = 6  # random stream, CLAUDE.md
@@ -177,4 +177,9 @@ def train_noisy(p, st, s, theta, tau, lr, mode, seed, rho=1.0, S=64, batch=16, s
         (-log_f.mean()).backward()
         opt.step()
         project(p, st, mode)
+        with torch.no_grad():
+            # keep log sigma inside its range; clipping only inside sigmas() has zero gradient
+            # outside, so a level that overshot could never come back
+            for u in noise:
+                u.clamp_(math.log(SIGMA_MIN), math.log(SIGMA_MAX))
     return {k: v.detach() for k, v in p.items()}, log

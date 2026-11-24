@@ -297,6 +297,15 @@ def test_train_noisy_small(tiny):
     assert all(abs(v - 0.01) < 1e-9 for v in log["levels"][0][1:])  # starting noise level
 
 
+def test_noise_at_the_limit_can_come_back(tiny):
+    """A noise level above the maximum is brought to it and can then fall (no dead gradient)."""
+    st, p, s = tiny
+    p = p | {"u_eta": torch.full((7,), math.log(50.0), dtype=F64), "u_zeta": torch.full((3,), math.log(50.0), dtype=F64)}
+    theta = model.forward(p, st, s)  # perfect without noise, so noise is harmful
+    q, _ = train_gd.train_noisy(p, st, s, theta, 0.6, 0.05, 3, 0, S=16, steps=40, optimizer="adam", eval_every=40)
+    assert float(q["u_eta"].max()) <= math.log(10) and float(q["u_eta"][3:].max()) < math.log(9)
+
+
 def test_noisy_eval_schedule(tiny):
     """Every 10 steps up to 500, then every 100, and at the end."""
     st, p, s = tiny
