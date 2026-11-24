@@ -303,6 +303,6 @@ processes used too much memory). The results below are from the relaunch.
   exceeds tau. In three settings above capacity the alignment, (J_i.d)^2 / (|J_i|^2 tau^2) averaged over environments
   (needs to exceed about 1), was at most 0.09 and the median 0.0001-0.005; the value for a random direction is 0.007-0.012.
   Reason: our targets vary independently for every gene, so the mismatch does not line up with any TF's set of target genes.
-  An output gene's own noise cannot help for the same reason: its mismatch is at most 0.1 tau.
+  An output gene's own noise had no meaningful positive gain in any setting.
 - **Limits:** tests single nodes at zero noise around trained solutions, so a joint change of weights and noise could in
   principle still help; K up to 16 in mode 2; only Adam.
