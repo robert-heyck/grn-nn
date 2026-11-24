@@ -380,3 +380,41 @@ processes used too much memory). The results below are from the relaunch.
 - **Reading:** noise was used where the targets were easier, not where they were hardest. With noise switched off at the end log F is
   -21.0 and -21.2 (K = 16, 24), so the noisy networks depend on it.
 - **Limits:** one seed, no convergence; effective sample size in the noisy runs at K = 16 and 24 was about 0.1-3% of 2,048 (about 2-60 draws).
+
+# Quick pilots of each deliverable, 2026-11-24
+
+## D1 quick pilot: do SSWM and gradient descent find different networks?
+
+- **Setup:** D1 network, mode 3, delta/tau = 2, gamma = 0.5, all environments per step, sigma_m = 0.05; SSWM 100,000 fixations, gradient descent 10,000
+  steps at 0.25. K = 24 (2 runs each), 48 and 96 (1 each). Compared at matched relative progress p'. Figure: `results/figures/quick_d1.png`; numbers
+  `quick_d1.json`.
+- **Result:** all runs trained: log F at the end, SSWM / gradient descent: -0.19 / -0.20 (K = 24), -0.43 / -0.46 (48), -0.58 / -0.61 (96); 13, 20 and
+  29 minutes per SSWM run. At K = 24, p' = 0.9: TF correlation between methods 0.85 against 0.96 between two SSWM seeds, CKA 0.84 against 0.90; at the end 0.82 / 0.80
+  against 0.95 / 0.94; output difference on new signals 0.97 against 0.56 tau_g, weight distance 22 against 14. No difference up to p' = 0.5.
+- **Limits:** one K has a within-method baseline, two SSWM seeds. Two gradient descent repeats are almost identical (a 1% perturbation is not enough),
+  so they give no spread. The comparison also mixes method with step size.
+
+## D2 quick pilot: capacity
+
+- **Setup:** full network, Adam (mode 1: 0.01, 3,000 steps; mode 3: 0.001, 6,000), one realization, delta/tau = 2; mode 2 from pilot 13. A run that reaches
+  log F = -0.5 stops, so its value is not how far it could go. Figure: `results/figures/quick_d2.png` (hollow = stopped when fit).
+- **Result** (largest K fit, next K not fit): gamma = 0.5: mode 1 between 4 and 8 (-0.519 at 8), mode 2 between 8 and 16, mode 3 between 256 and 384 (-0.502 at
+  384, just short); gamma = 1: mode 1 between 2 and 4, mode 2 between 4 and 8, mode 3 between 128 and 256. Ordering mode 1 <= mode 2 << mode 3, and capacity falls with
+  gamma. Formula (k + 1 = 3 regulators per output, n_eff = 211, kappa_eff about 1.6 and 3.0): about 8 and 4.5 for modes 1-2, about 570 and 320 for mode 3. Mode 3 is
+  measured below the formula; unfit runs had not converged.
+
+## D3 quick pilot: is the noise effect repeatable?
+
+- **Setup:** pilot 16's settings (D1 network, mode 3, delta/tau = 16, gamma = 1, large fast noise) at two more seeds (targets, signals and noise draws). Figure:
+  `results/figures/pilot16_seeds.png`.
+- **Result** (noisy minus noise-free log F; three seeds):
+
+  | K | largest lead | at step | at step 6,000 |
+  | --- | --- | --- | --- |
+  | 16 | +7.7, +8.2, +8.1 | 600, 600, 700 | -0.6, -1.9, -2.4 |
+  | 24 | +3.8, +5.3, +4.1 | 1,100, 1,200, 1,400 | -2.1, -3.2, -3.1 |
+
+  In all six runs, noise first helps and then holds the network back; one or two transcription and one or two activity levels stay above 1 at the end, the rest decay. The log F of the
+  noisy averages without spread is 15-25 lower at the end than the noisy log F, so the lead is carried by spread (hedging), at least by this measure.
+- **Limits:** effective sample size of the evaluation about 0.4-1% of 2,048 (a median of about 8-22 draws), so values are uncertain; the runs had not converged; D3 was
+  to use the full network.
