@@ -126,13 +126,17 @@ def evaluate_noisy(p, st, s, theta, tau, seed, S_eval=1024, chunk=64) -> tuple:
 
 
 def train_noisy(p, st, s, theta, tau, lr, mode, seed, rho=1.0, S=64, batch=16, steps=1500,
-                optimizer="sgd", eval_every=100) -> tuple:
+                optimizer="sgd", eval_every=None) -> tuple:
     """Gradient descent with evolvable noise, fixed number of steps (SPEC sections 6 and 8).
 
     Args as in train; p must contain u_eta, u_zeta; rho: relative rate of noise parameters;
-        S: upstream draws per environment, fresh every step.
-    Returns: (final parameters, log) with 'eval' rows (step, mean log F, min ESS fraction)
-        and 'train_ess_min', the smallest training ESS / S seen.
+        S: upstream draws per environment, fresh every step; eval_every: steps between
+        fixed-set evaluations, or None for the SPEC section 9 schedule (every 10 up to step
+        500, then every 100).
+    Returns: (final parameters, log) with 'eval' rows (step, mean log F, min ESS fraction);
+        'train_ess_min', the smallest training ESS / S; 'train' (per step: training estimate
+        of mean log F on that step's environments); 'levels' rows (step, geometric mean noise
+        standard deviation of regulator transcription, regulator activity, outputs).
     """
     p = {k: v.detach().clone().requires_grad_(True) for k, v in p.items()}
     noise = [p["u_eta"], p["u_zeta"]]
@@ -140,9 +144,12 @@ def train_noisy(p, st, s, theta, tau, lr, mode, seed, rho=1.0, S=64, batch=16, s
     opt = {"sgd": torch.optim.SGD, "adam": torch.optim.Adam}[optimizer](groups, lr=lr)
     g_batch = torch.Generator().manual_seed(seed + BATCH_OFFSET)
     g_noise = torch.Generator(device=s.device).manual_seed(seed + TRAIN_NOISE_OFFSET)
-    K, log = len(s), {"eval": [], "train_ess_min": 1.0}
+    K, log = len(s), {"eval": [], "train_ess_min": 1.0, "train": [], "levels": []}
+    level = lambda u: float(sigmas(u).log().mean().exp())
     for step in range(steps + 1):
-        if step % eval_every == 0:
+        due = (10 if step < 500 else 100) if eval_every is None else eval_every
+        if step % due == 0 or step == steps:
+            log["levels"].append((step, level(p["u_eta"][: st.n_reg]), level(p["u_zeta"][st.senses]), level(p["u_eta"][st.n_reg :])))
             log["eval"].append((step, *evaluate_noisy(p, st, s, theta, tau, seed)))
         if step == steps:
             break
@@ -150,6 +157,7 @@ def train_noisy(p, st, s, theta, tau, lr, mode, seed, rho=1.0, S=64, batch=16, s
         i = i.to(s.device)
         z = [torch.randn(len(i), S, st.n_reg, generator=g_noise, device=s.device, dtype=s.dtype) for _ in range(2)]
         log_f, ess = noisy_log_fitness(p, st, s[i], theta[i], tau, *z)
+        log["train"].append(float(log_f.detach().mean()))
         log["train_ess_min"] = min(log["train_ess_min"], float(ess.min()) / S)
         opt.zero_grad(set_to_none=True)
         (-log_f.mean()).backward()

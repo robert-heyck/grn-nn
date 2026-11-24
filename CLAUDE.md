@@ -13,6 +13,14 @@ environments with mini-batch gradient descent and with a strong-selection
 weak-mutation (SSWM) evolutionary process. Four deliverables (SPEC section 2):
 D1 SSWM vs gradient descent, D2 capacity, D3 evolvable noise, D4 generalization.
 
+## Who are you working with?
+
+If `CLAUDE.local.md` exists, it names the person. If not, ask once, before any work:
+"Are you Robert, Mateja or Sam?" and save the answer in `CLAUDE.local.md` (git-ignored).
+Then work on that person's part (SPEC section 11, who does what, with estimated run times)
+and tell them how long their runs will take before starting them. Do not do someone
+else's part without that person's agreement. Robert makes all results figures.
+
 ## Rules for working on this code
 
 1. **The spec decides.** Every modeling choice (node model, fitness, environments,
@@ -107,11 +115,12 @@ runs/            raw run outputs — git-ignored, never committed
   K, seeds, optimizer settings). The config is copied into the run's output folder.
 - Output folder: `runs/<config-hash>_seed<seed>/` containing `config.yaml`,
   `scalars.csv` (one row per step or fixation), `snapshots/` (parameter tensors at the
-  progress checkpoints p = 0.25, 0.5, 0.75, 0.9, ~20 log-spaced times, and the end).
+  times given in SPEC section 9, Logging).
 - Write outputs only inside `runs/`. Never run simulations inside the OneDrive folder.
-- To share a **finished** run, copy it to the synced OneDrive folder, e.g.
-  `rsync -a runs/<name>/ "/mnt/c/Users/<you>/OneDrive - <University>/grn-nn-runs/<name>/"`.
-  Ask the human for the exact OneDrive path the first time.
+- To share a **finished** run, copy it to the shared OneDrive folder, under the folder of
+  the person's deliverable (SPEC section 11):
+  `rsync -a runs/<name>/ "/mnt/c/Users/<you>/OneDrive.../grn-nn-runs/D<k>/<name>/"`.
+  Ask the human for the exact OneDrive path the first time. Never edit a copied run.
 
 ### Git
 - One branch per module or task. While Robert works alone, branches are merged straight
@@ -120,11 +129,7 @@ runs/            raw run outputs — git-ignored, never committed
 - Never commit `runs/`, `.venv/`, large binary files, or credentials.
 - Commit small result summaries and figures in `results/`.
 
-## Module ownership (SPEC section 11)
+## Who does what
 
-| Module | Contents | Owner |
-| --- | --- | --- |
-| Data & network | RegulonDB parsing, pruning, acyclic ordering, sensor map, scaled-down D1 network | Robert |
-| Model core | forward pass, nonlinearity, noise, fitness estimators, gradient descent trainer, SSWM engine | Robert first, then shared |
-| Environment generator | signals and targets | Robert |
-| Experiments | sweeps, metrics, logging, figures | collaborators |
+See the table in SPEC section 11. Robert: D1, figures, shared code. Sam: D2. Mateja: D3.
+D4: whoever finishes first, Robert by default.

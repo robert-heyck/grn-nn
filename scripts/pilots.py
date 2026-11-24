@@ -1,4 +1,4 @@
-"""Pilot runs (SPEC section 10). Usage: python scripts/pilots.py {1,...,9,5b} [arguments].
+"""Pilot runs (SPEC section 10). Usage: python scripts/pilots.py {1,...,12,5b} [arguments].
 
 Results: results/summaries/pilots/pilot<k>.json. Choices made here are listed for review in
 docs/PILOT_LOG.md. Base seeds are multiples of 100 so that seed + offset never collides.
@@ -368,6 +368,118 @@ def pilot9(short=3000, long=60000):
                     break
             lr /= 2
         save(9, res)
+
+
+ADAM_RATES = (1e-3, 3e-3, 1e-2, 3e-2)
+
+
+def drops(values):
+    """Largest fall below the best value so far, and the first step where it exceeds 0.05."""
+    best, worst, first = -math.inf, 0.0, None
+    for k, v in enumerate(values):
+        best = max(best, v)
+        worst = max(worst, best - v)
+        if first is None and best - v > 0.05:
+            first = k
+    return worst, first
+
+
+def pilot10(steps=6000, noisy_steps=3000):
+    """Adam learning-rate scan under the drop rule: modes 1-3 noise-free, modes 2 and 3 noisy."""
+    res = []
+
+    def attempt(label, lr, fn, info):
+        t = time.time()
+        try:
+            out = fn()
+        except (FloatingPointError, torch.cuda.OutOfMemoryError) as err:
+            out = {"error": f"{type(err).__name__}: {err}"[:200]}
+            torch.cuda.empty_cache()
+        res.append({"setting": label, "lr": lr, "seconds": time.time() - t, "info": info} | out)
+        print({k: v for k, v in res[-1].items() if k not in ("info", "curve", "eval", "levels")}, flush=True)
+        save(10, res)
+
+    for mode, K in ((1, 4), (2, 4), (3, 256)):
+        st, p, s, theta, tau, info = setup("full", mode, K)
+        for lr in ADAM_RATES:
+            def run(lr=lr):
+                _, log = train_gd.train(p, st, s, theta, tau, lr, mode, 0, max_steps=steps, stop_rule=False, optimizer="adam")
+                v = log["logF"]
+                worst, first = drops(v)
+                return {"final": log["final"], "max_drop": worst, "first_drop_step": first,
+                        "steps_to_-0.5": next((i for i, x in enumerate(v) if x > -0.5), None), "curve": v[:: steps // 30]}
+            attempt(f"mode{mode}_K{K}", lr, run, info)
+    for mode, K in ((2, 16), (3, 16)):
+        st, p, s, theta, tau, info = setup("full", mode, K)
+        p = model.init_params(st, C, noise=True)
+        for lr in ADAM_RATES:
+            def run(lr=lr):
+                _, log = train_gd.train_noisy(p, st, s, theta, tau, lr, mode, 0, optimizer="adam", steps=noisy_steps)
+                worst, first = drops([r[1] for r in log["eval"]])
+                return {"final": log["eval"][-1][1], "max_drop": worst, "first_drop_eval": first,
+                        "train_ess_min": log["train_ess_min"], "eval": log["eval"], "levels": log["levels"]}
+            attempt(f"noise_mode{mode}_K{K}", lr, run, info)
+
+
+def pilot11(steps=10000):
+    """D1 mode-3 capacity: largest K fit (log F > -0.5) by Adam, best of two rates."""
+    res, misses = [], 0
+    for K in (32, 48, 64, 96, 128, 192, 256):
+        st, p, s, theta, tau, info = setup("d1", 3, K)
+        row = {"K": K, "info": info, "runs": []}
+        for lr in (3e-3, 1e-2):
+            t = time.time()
+            try:
+                _, log = train_gd.train(p, st, s, theta, tau, lr, 3, 0, max_steps=steps, stop_rule=False,
+                                        optimizer="adam", target=-0.5)
+                v = log["logF"]
+                worst, _ = drops(v)
+                row["runs"].append({"lr": lr, "final": log["final"], "best": max(v), "reason": log["reason"],
+                                    "steps": len(v), "max_drop": worst, "gain_last_1000": v[-1] - v[-1001] if len(v) > 1001 else None,
+                                    "seconds": time.time() - t})
+            except FloatingPointError as err:
+                row["runs"].append({"lr": lr, "error": str(err)})
+            if row["runs"][-1].get("reason") == "target":
+                break
+        row["fit"] = any(r.get("reason") == "target" or r.get("best", -9) > -0.5 for r in row["runs"])
+        res.append(row)
+        print(K, "fit" if row["fit"] else "not fit", row["runs"], flush=True)
+        save(11, res)
+        misses = 0 if row["fit"] else misses + 1
+        if misses == 2:
+            break
+
+
+def pilot12(seconds=90, long=1500):
+    """SSWM cost against K, all environments vs a random 16, and one longer random-16 run."""
+    torch.set_num_threads(2)
+    res = {"timing": []}
+    for K in (24, 48, 96):
+        for batch in (None, 16):
+            st, p, s, theta, tau, info = setup("d1", 3, K, device="cpu", dtype=torch.float64)
+            run = sswm.SSWM(p, st, s, theta, tau, 0, batch=batch)
+            f0, t, n = run.log_f(), time.time(), 0
+            while time.time() - t < seconds:
+                run.step()
+                n += 1
+            res["timing"].append({"K": K, "batch": batch, "ms_per_step": 1000 * (time.time() - t) / n, "steps": n,
+                                  "logF_start": f0, "logF_end": run.log_f()})
+            print(res["timing"][-1], flush=True)
+            save(12, res)
+    st, p, s, theta, tau, info = setup("d1", 3, 48, device="cpu", dtype=torch.float64)
+    run = sswm.SSWM(p, st, s, theta, tau, 0, batch=16)
+    t, curve, worst, best, n = time.time(), [], 0.0, -math.inf, 0
+    while time.time() - t < long:
+        run.step()
+        n += 1
+        if n % 500 == 0:
+            f = run.log_f()
+            best = max(best, f)
+            worst = max(worst, best - f)
+            curve.append((n, time.time() - t, f))
+    res["long_batch16_K48"] = {"steps": n, "max_drop_every_500": worst, "curve": curve[:: max(1, len(curve) // 60)]}
+    save(12, res)
+    print(n, curve[-1], "drop", worst, flush=True)
 
 
 if __name__ == "__main__":

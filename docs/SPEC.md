@@ -52,7 +52,8 @@ Nov 20, 2026 · @Robert
 | B | mini-batch size (environments per step) |
 | rho | relative learning rate of noise parameters vs structural parameters |
 | sigma\_m | SSWM mutation size |
-| p | progress = 1 - (mean log F) / (initial mean log F) |
+| p | progress = 1 - (mean log F) / (initial mean log F); 1 means a perfect fit |
+| p' | relative progress = (log F - initial log F) / (best log F - initial log F), where best = the highest log F any run reaches at that K; 1 means as good as the best run |
 
 Note that sigma(.) is the logistic function, while sigma\_i and sigma\_m are standard deviations.
 
@@ -145,7 +146,7 @@ with k the typical output-gene in-degree in modes 1-2, and roughly n\_eff in mod
 
 These estimates ignore saturation, clipping and in-degree spread; they say where to look.
 
-**Design.** Nested environment sets (the first K entries of one master list per realization); 5 realizations of (v-hat, epsilon, signals) per setting, averaged with spread reported. Fix tau, sweep delta, report results against (delta / tau, gamma).
+**Design.** Nested environment sets (the first K entries of one master list per realization); one realization of (v-hat, epsilon, signals) per setting unless a section says otherwise (D1 uses 3 repeats of the same environments). Fix tau, sweep delta and gamma, report results against kappa\_eff.
 
 ## 8. Training (module: Model core)
 
@@ -166,19 +167,19 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 
 ### SSWM (D1 only; adapted from two\_layer\_model.py)
 
-- **Mutations.** One parameter, chosen uniformly among all mutable parameters (edge weights in the mask, sensor weights, both bias types), changed by sigma\_m x N(0,1), with the same sigma\_m for all. Provisional schedule, to be tested by pilot: sigma\_m starts at 0.2 and is halved whenever a step finds no beneficial candidate, up to 4 times. Additive, so zero weights can become nonzero (a new edge) and signs can cross zero. Uniform choice and equal size make the mutational covariance proportional to the identity, matching plain gradient descent. Mutation size is settled by pilot 5 (section 10). No deletion mutations in the main runs.
+- **Mutations.** One parameter, chosen uniformly among all mutable parameters (edge weights in the mask, sensor weights, both bias types), changed by sigma\_m x N(0,1), with the same sigma\_m = 0.05 for all and for the whole run (no shrinking). Additive, so zero weights can become nonzero (a new edge) and signs can cross zero. No deletion mutations in the main runs. SSWM need not follow the gradient; linearity is measured, not required.
 - **Step.** Draw 256 candidate mutations; of the beneficial ones, fix one with probability proportional to its gain in log F (Kimura fixation probability, about 2s). The gain is measured on all K environments (full-batch arm) or on the step's 16 (mini-batch arm). No deleterious fixation. No Gillespie clock (trajectories are compared by progress p).
-- **Stopping (provisional).** Each D1 SSWM run is capped at 300,000 fixations. Methods are compared mainly at matched progress p up to 0.9; runs at the cap are reported as not converged. The cap is set by run time (about 40-45 minutes at K = 24), not by theory.
+- **Stopping (provisional).** Each D1 SSWM run is capped at 300,000 fixations; runs at the cap are reported as not converged. The cap is set by run time (about 40-45 minutes at K = 24, longer at larger K), not by theory.
 - **Why SSWM and gradient descent should agree on average.** For a mutation delta on parameter k with gradient g\_k, the gain is about g\_k delta and the fixation weight max(g\_k delta, 0), so the expected displacement per fixation is proportional to g\_k sigma\_m^2 / 2: SSWM moves along the gradient on average (the Lande equation, Evolution 1979). Differences come from one parameter changing at a time, finite steps, and fluctuations, which can carry SSWM to different members of a family of equally fit solutions.
 
 ## 9. Experiments and measurements
 
 ### D1: SSWM vs gradient descent
 
-- **Design:** the 2 x 2 arms, noise-free, at K = 0.5, 0.75 and 1.0 times the measured mode-3 capacity of the D1 network, delta / tau = 2, gamma = 0.5 (provisional). The near-capacity cases matter most biologically, since a genome's TF count is expected to have evolved to roughly match its environmental demands. Near capacity the set of solutions shrinks (as for the perceptron), so similar endpoints there would reflect the landscape rather than a lack of path dependence; the smaller K values test whether divergence grows with the solution set.
-- **Step-size controls:** D1 is run at two learning rates and two mutation sizes, so that a difference between the methods can be told apart from a difference in step size.
-- **Baselines:** 5 runs per arm (SSWM seeds; gradient descent from initializations perturbed by 1% of c; mini-batch arms with different batch sequences): 60 runs, 30 of them SSWM. Results are reported as between-method differences relative to within-method spread.
-- **Matched progress:** full snapshots when each run crosses p = 0.25, 0.5, 0.75, 0.9, and at the end.
+- **Design:** noise-free, at K = 0.5, 0.75 and 1.0 times the measured mode-3 capacity of the D1 network, delta / tau = 2, gamma = 0.5. Methods {SSWM, gradient descent} x {all environments, a random 16} per step. The near-capacity cases matter most biologically, since a genome's TF count is expected to have evolved to roughly match its environmental demands. Near capacity the set of solutions shrinks (as for the perceptron), so similar endpoints there would reflect the landscape rather than a lack of path dependence; the smaller K values test whether divergence grows with the solution set.
+- **Step-size controls:** not planned. Run later, only if a difference between the methods cannot be explained.
+- **Runs: 24.** SSWM and gradient descent, all environments per step, 3 values of K, 3 repeats (18 runs); both methods with a random 16 environments per step, at K = 0.75 x capacity, 3 repeats (6 runs). Repeats: SSWM seeds; gradient descent from initializations perturbed by 1% of c (and different batch sequences). Results are reported as between-method differences relative to within-method spread.
+- **Matched progress:** runs are compared at p' = 0.25, 0.5, 0.75, 0.9 and at the end. p itself cannot be used: K\* is defined by log F = -0.5, which is only p of about 0.68 at K = K\*, so high p does not exist near capacity. The best log F is known only after all runs at that K finish, so snapshots are saved at every 0.05 of p and the matching ones chosen afterward. A run that never reaches a given p' is reported as such.
 - **Metrics, for every pair of runs:**
   - Function: per-gene root-mean-square output difference (units of tau\_g) on training signals and, more informatively, on held-out signals.
   - Internal representation, from the TF activities over training and held-out signals: TF-by-TF correlation (TFs have fixed identities) and linear CKA (Kornblith et al., ICML 2019), which ignores which TF carries which information. A gap between them means the same information is carried by different TFs. Since each TF has a fixed biological identity, this is a meaningful outcome: populations from the same ancestor reaching the same phenotype by different regulatory routes (compare the gene- and pathway-level convergence in parallel E. coli lines, Tenaillon et al., Science 2012).
@@ -186,28 +187,28 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 
 ### D2: capacity
 
-- Sweep K (nested sets) for modes 1-3 over a grid of (delta / tau, gamma), 5 realizations each; report K\* and the number of individually fit environments.
-- Linear-activation control (prediction: K\* near min(d, number of sensing nodes) + 1 vs near n\_eff + 1) and n\_eff computed from the network.
-- Optimizer check at gamma = 0 (every mode fit for every K).
-- Robustness: a few points repeated at B = 4 and 64, and at a couple of values of tau\_g.
+- **Runs: 84.** For each of modes 1-3 and 7 settings of (delta / tau, gamma), one realization, search K (nested sets) for the capacity with about 4 tries; report K\* and the number of individually fit environments. Settings, with kappa = (delta / tau)^2 gamma: (1.5, 0.5) 1.1; (1.5, 1) 2.25; (2, 0.5) 2; (2, 1) 4; (3, 0.25) 2.25; (3, 0.5) 4.5; (3, 1) 9. Settings with kappa <= 1 are skipped (no finite capacity). The two with kappa = 2.25 test whether capacity depends on delta and gamma only through kappa. Results are plotted against kappa\_eff. A run may stop once it is fit. One realization means small differences can be chance; present only large effects.
+- Linear-activation control (prediction: K\* near min(d, number of sensing nodes) + 1 vs near n\_eff + 1) and n\_eff computed from the network: only if time allows.
+- Optimizer check at gamma = 0: done in pilot 3.
+- Robustness at other B and tau\_g: only if a result looks fragile.
 
 ### D3: noise
 
-- Evolvable noise vs the same network with noise fixed at zero, at K below, near and above K\*, at rho = 0.1, 1 and 10.
+- **Runs: 36**, one realization, delta / tau = 2, gamma = 0.5: 3 modes x K below, near and above K\* (from D2) x {noise fixed at zero, evolvable noise at rho = 0.1, 1, 10}. Present only large effects.
 - Track fitness, its running minimum, and noise levels by type (TF transcription, TF activity, output gene) over time.
 - **Why TF noise should help.** The K mismatch vectors span at most K of the N\_out gene directions. Noise confined to those directions gives the same benefit as isotropic noise at a fraction K / N\_out of the log-determinant cost, and TF noise is how the network produces confined noise (it reaches genes only through the TF-to-gene weights). Measure how well TF noise directions align with the residual mismatch; mode 3 should align better than modes 1-2.
-- **Step-size control.** One setting is repeated at half the learning rate, to check that the conclusions about when and where noise is used hold.
+- **Evaluation:** the fixed set (S\_eval = 1024) is evaluated every 10 steps for the first 500 steps, then every 100. The training estimate (S = 64 draws, that step's environments only) and the noise levels are logged at every step.
 - **Path dependence.** TF noise reaches genes through the same weights that set the means, so the order in which structure and noise adapt (set by rho) may change the final state, not just the trajectory. Compare final states across rho: weights, the split of noise between TFs and output genes, and the alignment above.
 
 ### D4: generalization
 
-- Fitness on held-out signals as a function of distance to the nearest training signal. Reference: the best possible prediction given the training targets (the Gaussian-process conditional mean plus the common shift).
+- No new training: uses the saved networks of D2. Fitness on held-out signals as a function of distance to the nearest training signal. Reference: the best possible prediction given the training targets (the Gaussian-process conditional mean plus the common shift).
 
 ### Logging (all deliverables; defined once in the experiments module)
 
 - Once per run: D, kappa, D\_eff, kappa\_eff and the clipped fraction (section 7).
 - Scalars at every step (gradient descent) or fixation (SSWM): evaluation mean log F, its running minimum, progress p, number of individually fit environments, distance from initialization, sign flips, weights held at zero (mode 1), and for D3 summary noise levels.
-- Full parameter snapshots at the p checkpoints, about 20 log-spaced times, and the end.
+- Full parameter snapshots: D1 at every 0.05 of p, about 20 log-spaced times, and the end. D2 mode 3 only at the start, p = 0.25, 0.5, 0.75 and 0.9 (where reached) and the end, because each is about 2 MB. D2 modes 1-2 and D3: the p checkpoints, about 20 log-spaced times, and the end.
 - Edge-use and ablation metrics computed from snapshots after the run.
 
 ## 10. Open items and pilots
@@ -215,9 +216,8 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 **Open:**
 
 - Shelved, only if time allows: re-run mode 3 with the unregulated output genes included, to see which regulatory interactions are favored to develop.
-- The D2 grid of (delta / tau, gamma, K) and the D3 settings, after the pilots show the capacity scale.
 - Maximum step and fixation counts.
-- SSWM schedule and cap are provisional until the schedule pilot is done.
+- The SSWM cap is provisional.
 - Before Adam is used in D2-D4: a learning-rate scan under the drop rule in modes 1-3 and with noise (priority).
 - D1's K values need its measured mode-3 capacity, which is not measured yet.
 
@@ -235,7 +235,17 @@ These estimates ignore saturation, clipping and in-degree spread; they say where
 
 - **Tools.** WSL2 in Visual Studio Code, with Claude Code working directly in the repository. PyTorch. Run locally first (Robert: NVIDIA GTX 16-series GPU via CUDA; one collaborator has a powerful PC); split sweeps across machines by config file; university cluster or UF HiPerGator only as a fallback. Note: consumer GTX GPUs run float64 far slower than float32 (pilot 6).
 - **Every function and non-obvious line is commented**, since the code will be turned in.
-- **Plan.** Robert builds the Data & network module and the Model core first, then hands off; collaborators build the experiments on top.
+- **Plan.** Robert builds the data module, the model core and the environment generator, then hands off. Who does what:
+
+| Person | Work | Runs | Estimated time (laptop, GTX 1660 Ti) |
+| --- | --- | --- | --- |
+| Robert | D1 (SSWM and gradient descent); all results figures; shared code; D4 unless reassigned | 24 | SSWM about 4.5 h two at a time, gradient descent about 6 h on the GPU, both at K = 24; more at larger K |
+| Sam | D2 (capacity); may start as soon as the Adam learning rate is settled | 84 | about 7.5 h at most if each run takes 10,000 steps (about 5 minutes) |
+| Mateja | D3 (noise); needs K\* at (2, 0.5) from D2 for its final K, trial values before that | 36 | about 5.5 h; the 10 minutes per noisy run is a guess |
+| D4 | whoever finishes first; Robert by default | 0 | minutes |
+
+  The times are estimates from one machine and will change when the pilots finish; a faster computer needs less. Each person's Claude Code asks for their name once (CLAUDE.md) and works on that person's part.
+- **Data that cannot go in git.** Raw runs go in one shared OneDrive folder (proposed layout, folder to be created by Robert): grn-nn-runs/{D1,D2,D3,D4}/(config-hash)\_seed(seed)/ with config.yaml, manifest.json (owner, git commit, status, checksums), scalars.csv and snapshots/. Only the owner of a D-folder writes to it; only finished runs are copied, and they are never edited afterward. Robert reads everything and makes the figures. Small summaries (CSV or JSON) also go in git.
 - **GitHub repository** holds everything needed to reproduce and understand the results, but not bulky outputs: source code, tests, a YAML config for every planned run or sweep, the processed network file, docs (this spec as docs/SPEC.md, docs/DECISIONS.md, CLAUDE.md), small result summaries (CSV/JSON tables) and figures. A config in git plus its seed regenerates any raw output. Work on a branch per module; Robert may merge directly while working alone, pull requests with one reviewer once collaborators join; a test for each interface.
 - **CLAUDE.md** at the repository root holds the conventions (units, array shapes, signs, seeding, how to run tests, how to copy runs to OneDrive, "do not change an interface without updating SPEC.md"). Claude Code reads it at the start of every session, which keeps everyone's sessions consistent.
 - **Run outputs.** Written to a local runs/ folder (excluded from git), one subfolder per run named by config hash + seed, containing the YAML config, scalar logs and snapshots. Finished runs are copied to a shared OneDrive folder with the same names: from WSL the synced OneDrive folder is at /mnt/c/Users/\<you>/OneDrive - \<University>/, so Claude Code can copy with cp or rsync. Never run simulations inside the OneDrive folder (slow, and sync conflicts with files still being written).
@@ -259,7 +269,7 @@ grn-nn/
 | Data & network | RegulonDB parsing, pruning, acyclic ordering, sensor map, scaled-down D1 network | Robert |
 | Model core | forward pass, nonlinearity, noise, fitness estimators, gradient descent trainer, SSWM engine | Robert first, then shared |
 | Environment generator | signals and targets | Robert |
-| Experiments | sweeps, metrics, logging, figures | collaborators |
+| Experiments | D1 and figures: Robert; D2: Sam; D3: Mateja; metrics and run logging: Robert |  see above |
 
 ## Decision log
 
@@ -323,3 +333,10 @@ grn-nn/
 | 2026-11-23 | Adam for D2-D4, plain gradient descent for D1, because plain was slow (full mode 1) or stuck (full mode 3) while Adam fit in under 100 s; conditional on scanning Adam's learning rate under the drop rule, including mode 2 and the noisy setting (Robert) |
 | 2026-11-23 | Provisional: SSWM mutation size starts at 0.2 and is halved when a step finds no beneficial candidate, up to 4 times; schedule to be tested (Robert) |
 | 2026-11-23 | Provisional: D1 SSWM runs capped at 300,000 fixations and compared mainly at matched progress up to p = 0.9; runs at the cap reported as not converged (Robert) |
+| 2026-11-23 | D1: 24 runs (3 repeats; random-16 arm at one K), sigma_m fixed at 0.05 with no shrinking (it worked in the pilots at K = 24); supersedes the 5 repeats, the shrinking schedule and the step-size controls (Robert) |
+| 2026-11-23 | D1 compared at relative progress p' (best log F at that K = 1) instead of p, because capacity means log F = -0.5, only p = 0.68, so high p does not exist near capacity; snapshots every 0.05 of p (Robert) |
+| 2026-11-23 | D1 and D3 use delta / tau = 2, gamma = 0.5 (Robert) |
+| 2026-11-23 | D2: 84 runs, 7 (delta / tau, gamma) settings, no repeats, linear control and robustness checks only if time allows or needed; course project, so only large effects are presented (Robert) |
+| 2026-11-23 | D3: 36 runs, one setting, no repeats, no half-rate control; evaluation every 10 steps to step 500 then every 100, training estimate and noise levels every step; D4 uses D2's networks (Robert) |
+| 2026-11-23 | Roles: Robert D1 and all figures (and D4 by default), Sam D2 (fastest computer), Mateja D3 (Robert) |
+| 2026-11-23 | Shared OneDrive folder layout and reduced D2 snapshots written into the spec as proposals, awaiting Robert's confirmation |

@@ -62,3 +62,10 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-23 | Adam for D2-D4, plain gradient descent for D1, because plain was slow (full mode 1) or stuck (full mode 3) while Adam fit in under 100 s; conditional on scanning Adam's learning rate under the drop rule, including mode 2 and the noisy setting (Robert) |
 | 2026-11-23 | Provisional: SSWM mutation size starts at 0.2 and is halved when a step finds no beneficial candidate, up to 4 times; schedule to be tested (Robert) |
 | 2026-11-23 | Provisional: D1 SSWM runs capped at 300,000 fixations and compared mainly at matched progress up to p = 0.9; runs at the cap reported as not converged (Robert) |
+| 2026-11-23 | D1: 24 runs (3 repeats; random-16 arm at one K), sigma_m fixed at 0.05 with no shrinking (it worked in the pilots at K = 24); supersedes the 5 repeats, the shrinking schedule and the step-size controls (Robert) |
+| 2026-11-23 | D1 compared at relative progress p' (best log F at that K = 1) instead of p, because capacity means log F = -0.5, only p = 0.68, so high p does not exist near capacity; snapshots every 0.05 of p (Robert) |
+| 2026-11-23 | D1 and D3 use delta / tau = 2, gamma = 0.5 (Robert) |
+| 2026-11-23 | D2: 84 runs, 7 (delta / tau, gamma) settings, no repeats, linear control and robustness checks only if time allows or needed; course project, so only large effects are presented (Robert) |
+| 2026-11-23 | D3: 36 runs, one setting, no repeats, no half-rate control; evaluation every 10 steps to step 500 then every 100, training estimate and noise levels every step; D4 uses D2's networks (Robert) |
+| 2026-11-23 | Roles: Robert D1 and all figures (and D4 by default), Sam D2 (fastest computer), Mateja D3 (Robert) |
+| 2026-11-23 | Shared OneDrive folder layout and reduced D2 snapshots written into the spec as proposals, awaiting Robert's confirmation |

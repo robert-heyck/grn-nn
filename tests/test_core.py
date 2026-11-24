@@ -268,6 +268,17 @@ def test_train_noisy_small(tiny):
     assert log["eval"][-1][1] > log["eval"][0][1] and 0 < log["train_ess_min"] <= 1 + 1e-9
     assert all(torch.equal(q[k], q2[k]) for k in q)
     assert float(p["u_eta"][0]) == math.log(0.01)
+    assert len(log["train"]) == 60 and [r[0] for r in log["levels"]] == [0, 60]
+    assert all(abs(v - 0.01) < 1e-9 for v in log["levels"][0][1:])  # starting noise level
+
+
+def test_noisy_eval_schedule(tiny):
+    """Every 10 steps up to 500, then every 100, and at the end."""
+    st, p, s = tiny
+    p = p | {"u_eta": torch.full((7,), math.log(0.01), dtype=F64), "u_zeta": torch.full((3,), math.log(0.01), dtype=F64)}
+    theta = model.forward(p, st, s) - 0.5
+    _, log = train_gd.train_noisy(p, st, s, theta, 0.6, 0.01, 3, 0, S=4, steps=650)
+    assert [r[0] for r in log["eval"]] == list(range(0, 500, 10)) + [500, 600, 650]
 
 
 def test_evaluate_noisy_matches_estimator(tiny):
