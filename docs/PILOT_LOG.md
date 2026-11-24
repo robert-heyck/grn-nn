@@ -285,3 +285,24 @@ processes used too much memory). The results below are from the relaunch.
 - **Random 16, K = 48:** after 298,865 steps log F = -0.696, from -0.760 at 27,500 (common-shift level about
   -0.78). Largest drop below the best so far, checked every 500 steps: 0.003. Very slow; no
   all-environments run of the same length exists at this K, so the cause is not established.
+
+## Pilot 13: are there settings where noise helps?
+
+- **Question:** in a trained network, would a little noise in any single node raise log F? And does training with
+  evolvable noise end better than without?
+- **Test:** 40 settings (mode 2: K = 2, 4, 8, 16; delta/tau = 2, 4, 6, 8; gamma = 0.5, 1; plus 8 in modes 1 and 3), each
+  trained noise-free by Adam for 3,000 steps; then the exact small-noise gain of every node (`fitness.noise_gains`,
+  positive = helps). Ten settings (the eight largest gains and the two lowest) also trained with evolvable noise from 0.01.
+  One seed; most runs had not converged.
+- **Result: noise helped nowhere.** The largest gain in any node of any setting was 3.5e-6 per unit variance, which is
+  zero in practice; in mode 3 every gain was negative. 28 of 40 settings were not fit; in 15 of these the mismatch exceeded
+  tau in some direction, so noise *could* have helped if it pointed there. In all ten noisy runs no noise level ended above
+  0.0114 (start 0.01) and most fell to about 0.001-0.004. Noisy and noise-free final log F differ by at most 0.023; switching
+  the noise off changes log F by at most 0.0008.
+- **Why (pilot 13b):** noise in TF i moves outputs along J_i, its effect on them. It helps only if the mismatch along J_i
+  exceeds tau. In three settings above capacity the alignment, (J_i.d)^2 / (|J_i|^2 tau^2) averaged over environments
+  (needs to exceed about 1), was at most 0.09 and the median 0.0001-0.005; the value for a random direction is 0.007-0.012.
+  Reason: our targets vary independently for every gene, so the mismatch does not line up with any TF's set of target genes.
+  An output gene's own noise cannot help for the same reason: its mismatch is at most 0.1 tau.
+- **Limits:** tests single nodes at zero noise around trained solutions, so a joint change of weights and noise could in
+  principle still help; K up to 16 in mode 2; only Adam.
