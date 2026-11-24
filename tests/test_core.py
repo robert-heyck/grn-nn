@@ -171,6 +171,23 @@ def test_noise_gains_match_small_noise_estimator(tiny):
     assert abs(float(g["output"][2]) - float(((noisy - base) / sig**2).mean())) < 1e-2 * max(1, abs(float(g["output"][2])))
 
 
+def test_mean_only_log_fitness(tiny):
+    """Equals the noise-free fitness at zero noise, and for output noise its Jensen bound."""
+    st, p, s = tiny
+    theta = model.forward(p, st, s) + 0.3
+    quiet = p | {"u_eta": torch.full((7,), -1e9, dtype=F64), "u_zeta": torch.full((3,), -1e9, dtype=F64)}
+    want = float(fitness.log_fitness(model.forward(p, st, s), theta, 0.6).mean())
+    assert abs(fitness.mean_only_log_fitness(quiet, st, s, theta, 0.6, 0, S=16) - want) < 1e-4
+    loud = dict(quiet)
+    loud["u_eta"] = quiet["u_eta"].clone()
+    loud["u_eta"][3:] = math.log(0.5)  # output noise only: the mean of x falls (log sigmoid is concave)
+    h = model.output_inputs(p, st, model.regulators_forward(p, st, s))
+    t, w = np.polynomial.hermite.hermgauss(40)
+    mean = sum(wk / math.sqrt(math.pi) * model.outputs(h + math.sqrt(2) * 0.5 * tk) for tk, wk in zip(t, w))
+    want = float(fitness.log_fitness(mean, theta, 0.6).mean())
+    assert abs(fitness.mean_only_log_fitness(loud, st, s, theta, 0.6, 0, S=16) - want) < 1e-3
+
+
 # ---- environments ----
 def test_environments_nested_and_scaled():
     sig = envs.make_signals(40, 30, 5)

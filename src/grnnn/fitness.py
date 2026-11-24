@@ -103,3 +103,30 @@ def noise_gains(p, st: Structure, s, theta, tau, eps: float = 1e-2, chunk: int =
         tot = sum(torch.expm1(-((BETA + logsigmoid(h0 + e) - theta) ** 2 - d0) / (2 * tau**2)) for e in (eps, -eps))
         out["output"] = (tot / (2 * eps**2)).mean(0)
     return out
+
+
+def mean_only_log_fitness(p, st: Structure, s, theta, tau, seed: int, S: int = 256, Q: int = 20, env_block: int = 16) -> float:
+    """Mean log F if every output sat at its average under the noise, without spread (D3).
+
+    The average over upstream noise uses S fixed draws (seed + evaluation offset, as in
+    evaluate_noisy but with its own draws); output noise is averaged by Gauss-Hermite. Comparing
+    with the noisy log F separates hedging (spread helps) from a shift of the mean.
+    Args: p with u_eta, u_zeta; s (K, d); theta (K, G). Returns: mean over environments.
+    """
+    t, w = np.polynomial.hermite.hermgauss(Q)
+    t = torch.as_tensor(t, device=s.device, dtype=s.dtype)
+    w = torch.as_tensor(w / math.sqrt(math.pi), device=s.device, dtype=s.dtype)
+    R, total = st.n_reg, []
+    with torch.no_grad():
+        so = sigmas(p["u_eta"][R:])
+        gen = torch.Generator().manual_seed(seed + 5)  # evaluation noise offset (CLAUDE.md)
+        ze = torch.randn(len(s), S, R, generator=gen, dtype=s.dtype)
+        zz = torch.randn(len(s), S, R, generator=gen, dtype=s.dtype)
+        for a in range(0, len(s), env_block):
+            b = slice(a, a + env_block)
+            x = regulators_forward(p, st, s[b], sigmas(p["u_eta"][:R]) * ze[b].to(s.device), sigmas(p["u_zeta"]) * zz[b].to(s.device))
+            h = output_inputs(p, st, x)
+            # average over output noise (Q points), then over the S draws
+            mean = sum(w[q] * (BETA + logsigmoid(h + math.sqrt(2) * so * t[q])) for q in range(Q)).mean(1)
+            total.append(log_fitness(mean, theta[b], tau))
+    return float(torch.cat(total).mean())
