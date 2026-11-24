@@ -1,0 +1,82 @@
+{
+ "stage1": [
+  {
+   "mode": 2,
+   "K": 16,
+   "delta_over_tau": 19,
+   "gamma": 0.5,
+   "info": {
+    "delta": 244.03723076612718,
+    "gamma": 0.5,
+    "D": 19.0,
+    "kappa": 180.5,
+    "D_eff": 13.97732364267194,
+    "kappa_eff": 83.68243140113681,
+    "clipped_fraction": 0.4256683033278778
+   },
+   "logF_start": -97.68278503417969,
+   "logF_end": -32.42816925048828,
+   "seconds": 84.16865301132202,
+   "gain_start_transcription": 0.6399412603667843,
+   "gain_start_activity": 0.3154372004990792,
+   "gain_start_output": 0.00874428116303066,
+   "gain_end_transcription": 1.987817452179118e-05,
+   "gain_end_activity": 4.537342980043712e-08,
+   "gain_end_output": -3.0798695326681966e-09
+  },
+  {
+   "mode": 3,
+   "K": 16,
+   "delta_over_tau": 19,
+   "gamma": 0.5,
+   "info": {
+    "delta": 244.03723076612718,
+    "gamma": 0.5,
+    "D": 19.0,
+    "kappa": 180.5,
+    "D_eff": 13.97732364267194,
+    "kappa_eff": 83.68243140113681,
+    "clipped_fraction": 0.4256683033278778
+   },
+   "logF_start": -97.68278503417969,
+   "logF_end": -0.6119576096534729,
+   "seconds": 222.91461324691772,
+   "gain_start_transcription": 0.6399412603667843,
+   "gain_start_activity": 0.3154372004990792,
+   "gain_start_output": 0.00874428116303066,
+   "gain_end_transcription": -2.6654600970406034e-07,
+   "gain_end_activity": -0.010101025164519124,
+   "gain_end_output": -1.0010776150146656e-10
+  }
+ ],
+ "stage2": [
+  {
+   "mode": 2,
+   "K": 16,
+   "delta_over_tau": 19,
+   "gamma": 0.5,
+   "sigma0": 0.5,
+   "rho": 10,
+   "noisy_end": -32.1533203125,
+   "noise_off_end": -32.15220260620117,
+   "max_sigma_reg_end": 10.0,
+   "ess_min": 0.28863006830215454,
+   "min_logF": -97.32688903808594,
+   "seconds": 422.1309859752655
+  },
+  {
+   "mode": 3,
+   "K": 16,
+   "delta_over_tau": 19,
+   "gamma": 0.5,
+   "sigma0": 0.5,
+   "rho": 10,
+   "noisy_end": -3.095301628112793,
+   "noise_off_end": -18.650718688964844,
+   "max_sigma_reg_end": 10.0,
+   "ess_min": 0.0078125,
+   "min_logF": -97.32688903808594,
+   "seconds": 873.8822457790375
+  }
+ ]
+}

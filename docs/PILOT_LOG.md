@@ -341,3 +341,19 @@ processes used too much memory). The results below are from the relaunch.
 - **Evaluation quality:** effective sample size in mode 3 fell to 0.4% of 256 draws (about 1 draw) at steps 240-1,200, so log F
   there is estimated from very few effective draws. The spec asks for more draws when this is below 25%; not done here.
   Mode 3 noise-free also drops by several units in single steps, so the rate 0.001 breaks the drop rule at this delta/tau.
+
+## Pilot 15b: rerun with the bug fixed and more noise draws
+
+- **Changes from pilot 15:** noise levels can come back from the maximum; 128 training and 4,096 evaluation draws; mode 3 at
+  Adam 0.0003 for 6,000 steps (mode 2: 0.01, 2,000 steps). Same seed and targets (K = 16, delta/tau = 19, gamma = 0.5), large fast
+  noise (start 0.5, rho = 10) against noise-free. Figure: `results/figures/pilot15b_trajectories.png`.
+- **Mode 3 (easier to fit: noise-free reaches -0.61):** noisy minus noise-free log F is about 0 until step 500, **+6 to +8.6 at steps
+  750-1,750**, -1 by 2,250 and -5 to -5.7 at 2,750-4,000; at the end -3.1 against -0.61. While the noisy run is ahead, the largest
+  transcription noises rise from 0.5 to 10 (7 of 248 above 1 at step 1,190) and the average dips then rises slightly. This repeats pilot 15.
+- **Mode 2 (above capacity):** +1.7 at step 50, about +0.2 to +0.56 from step 300 on, +0.3 at the end (-32.15 against -32.45).
+  With the bug in pilot 15 the same comparison gave -2.5, so that difference was the bug.
+- **Does the network use the noise?** Switching the noise off at the end changes log F from -3.1 to -18.7 in mode 3, so the
+  trained network relies on it, at least partly by its effect on the mean (large noise shifts outputs). In mode 2 it changes nothing.
+- **Limits:** one seed. In mode 3 the effective sample size was 0.04-3% of 4,096 (about 2-100 draws) over most of the
+  run, so log F there is still uncertain. The noise-free mode 3 run still drops by up to 3.5 in single steps at 0.0003.
+  Noise levels at 10 at the end: 4 transcription, 2 activity (mode 2), 1 transcription (mode 3).
