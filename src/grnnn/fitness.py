@@ -61,3 +61,45 @@ def noisy_log_fitness(p, st: Structure, s, theta, tau, z_eta, z_zeta, Q: int = 2
     log_f = torch.logsumexp(log_u, 1) - math.log(log_u.shape[1])
     ess = torch.exp(2 * torch.logsumexp(log_u, 1) - torch.logsumexp(2 * log_u, 1))
     return check_finite(log_f), ess.detach()
+
+
+def noise_gains(p, st: Structure, s, theta, tau, eps: float = 1e-2, chunk: int = 64) -> dict:
+    """Rate at which a little noise in each single node raises mean log F (SPEC section 9, D3).
+
+    For noise of variance v in one input, d(log F_e)/dv at v = 0 equals F_e'' / (2 F_e), with F_e''
+    the second derivative of F_e with respect to that input. It is computed by central
+    differences of size eps (natural-log units). Positive means noise in that node helps.
+    Uses the noise-free network (structural parameters of p only), in float64.
+
+    Args: s (K, d); theta (K, G); eps: step; chunk: perturbations evaluated together.
+    Returns: dict of 1-D tensors: 'transcription' (R,), 'activity' (R,; nan for non-sensing
+        nodes), 'output' (G,), each averaged over environments.
+    """
+    p = {k: p[k].double() for k in ("W", "b", "W_bar", "b_bar")}
+    s, theta, R, K = s.double(), theta.double(), st.n_reg, len(s)
+    st = Structure(st.n_reg, st.n_out, st.n_signals, st.layers, st.mask, st.sensor_mask, st.senses,
+                   st.sign.double(), st.sensor_sign.double())
+    with torch.no_grad():
+        h0 = output_inputs(p, st, regulators_forward(p, st, s))
+        base = ((BETA + logsigmoid(h0) - theta) ** 2).sum(-1)  # (K,)
+        delta = lambda sq: torch.expm1(-(sq - base[:, None]) / (2 * tau**2))  # F / F_0 - 1
+        out = {}
+        for name in ("transcription", "activity"):
+            rate = torch.full((R,), float("nan"), dtype=torch.float64, device=s.device)
+            idx = torch.arange(R, device=s.device) if name == "transcription" else torch.nonzero(st.senses)[:, 0]
+            for a in range(0, len(idx), chunk):
+                i = idx[a : a + chunk]
+                total = 0.0
+                for sgn in (1.0, -1.0):
+                    d = torch.zeros(K, len(i), R, dtype=torch.float64, device=s.device)
+                    d[:, torch.arange(len(i), device=s.device), i] = sgn * eps
+                    x = regulators_forward(p, st, s, *((d, None) if name == "transcription" else (None, d)))
+                    h = output_inputs(p, st, x)
+                    total = total + delta(((BETA + logsigmoid(h) - theta[:, None]) ** 2).sum(-1))
+                rate[i] = (total / (2 * eps**2)).mean(0)
+            out[name] = rate
+        # output genes: only their own term changes
+        d0 = (BETA + logsigmoid(h0) - theta) ** 2
+        tot = sum(torch.expm1(-((BETA + logsigmoid(h0 + e) - theta) ** 2 - d0) / (2 * tau**2)) for e in (eps, -eps))
+        out["output"] = (tot / (2 * eps**2)).mean(0)
+    return out

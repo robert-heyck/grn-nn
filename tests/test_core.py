@@ -146,6 +146,31 @@ def test_non_finite_raises():
         fitness.log_fitness(torch.tensor([[float("nan")]]), torch.zeros(1, 1), 1.0)
 
 
+def test_noise_gains_match_small_noise_estimator(tiny):
+    """Gain equals the change of log F per unit variance from a Gauss-Hermite integral."""
+    st, p, s = tiny
+    theta, tau, sig = model.forward(p, st, s) + torch.tensor([0.9, -0.6, 0.4, -1.1], dtype=F64), 0.5, 0.01
+    g = fitness.noise_gains(p, st, s, theta, tau)
+    t, w = np.polynomial.hermite.hermgauss(20)
+    base = fitness.log_fitness(model.forward(p, st, s), theta, tau)
+    for name, node in (("transcription", 0), ("transcription", 2), ("activity", 0), ("activity", 2)):
+        total = 0.0
+        for tk, wk in zip(t, w):
+            d = torch.zeros(5, 1, 3, dtype=F64)
+            d[:, 0, node] = math.sqrt(2) * sig * tk
+            x = model.regulators_forward(p, st, s, *((d, None) if name == "transcription" else (None, d)))[:, 0]
+            lf = fitness.log_fitness(model.outputs(model.output_inputs(p, st, x)), theta, tau)
+            total = total + wk / math.sqrt(math.pi) * torch.exp(lf - base)
+        want = (torch.log(total) / sig**2).mean()  # d logF / dv at small v
+        assert abs(float(g[name][node]) - float(want)) < 1e-2 * max(1, abs(float(want))), (name, node)
+    assert torch.isnan(g["activity"][1])  # node 1 does not sense
+    u = torch.full((7,), -1e9, dtype=F64)
+    u[3 + 2] = math.log(sig)
+    z = torch.zeros(5, 1, 3, dtype=F64)
+    noisy, _ = fitness.noisy_log_fitness(p | {"u_eta": u, "u_zeta": torch.full((3,), -1e9, dtype=F64)}, st, s, theta, tau, z, z)
+    assert abs(float(g["output"][2]) - float(((noisy - base) / sig**2).mean())) < 1e-2 * max(1, abs(float(g["output"][2])))
+
+
 # ---- environments ----
 def test_environments_nested_and_scaled():
     sig = envs.make_signals(40, 30, 5)

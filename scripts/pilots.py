@@ -1,4 +1,4 @@
-"""Pilot runs (SPEC section 10). Usage: python scripts/pilots.py {1,...,12,5b} [arguments].
+"""Pilot runs (SPEC section 10). Usage: python scripts/pilots.py {1,...,13,5b} [arguments].
 
 Results: results/summaries/pilots/pilot<k>.json. Choices made here are listed for review in
 docs/PILOT_LOG.md. Base seeds are multiples of 100 so that seed + offset never collides.
@@ -480,6 +480,67 @@ def pilot12(seconds=90, long=1500):
     res["long_batch16_K48"] = {"steps": n, "max_drop_every_500": worst, "curve": curve[:: max(1, len(curve) // 60)]}
     save(12, res)
     print(n, curve[-1], "drop", worst, flush=True)
+
+
+def pilot13(steps=3000):
+    """Where does noise help? Screen noise-free networks, then train with evolvable noise.
+
+    Screen: train noise-free by Adam, then compute noise_gains. Follow-up: settings ranked by
+    the largest gain of any regulator; the top eight plus the two lowest (negative controls) are
+    trained with evolvable noise and compared with the noise-free run of the same length.
+    """
+    grid = [(2, K, dt, g) for K in (2, 4, 8, 16) for dt in (2, 4, 6, 8) for g in (0.5, 1.0)]
+    grid += [(1, K, dt, 1.0) for K in (4, 8) for dt in (4, 8)]
+    grid += [(3, K, dt, 1.0) for K in (64, 256) for dt in (4, 8)]
+    res = {"screen": [], "noisy": []}
+    states = {}
+    for mode, K, dt, g in grid:
+        st, p, s, theta, tau, info = setup("full", mode, K, dt=dt, gamma=g)
+        t = time.time()
+        lr = 1e-3 if mode == 3 else 1e-2
+        row = {"mode": mode, "K": K, "delta_over_tau": dt, "gamma": g, "lr": lr, "info": info}
+        try:
+            q, log = train_gd.train(p, st, s, theta, tau, lr, mode, 0, max_steps=steps, stop_rule=False, optimizer="adam")
+            gain = fitness.noise_gains(q, st, s, theta, tau)
+            with torch.no_grad():
+                d = (model.forward(q, st, s) - theta).double() / tau
+                ev = torch.linalg.svdvals(d) ** 2 / K
+            tr, ac = gain["transcription"], gain["activity"][st.senses]
+            row |= {"logF": log["final"], "max_drop": drops(log["logF"])[0], "top_eigenvalue": float(ev[0]),
+                    "max_gain_transcription": float(tr.max()), "max_gain_activity": float(ac.max()), "max_gain_output": float(gain["output"].max()),
+                    "n_positive_transcription": int((tr > 0).sum()), "n_positive_activity": int((ac > 0).sum()),
+                    "n_positive_output": int((gain["output"] > 0).sum())}
+        except (FloatingPointError, torch.cuda.OutOfMemoryError) as err:
+            row["error"] = f"{type(err).__name__}: {err}"[:150]
+            torch.cuda.empty_cache()
+        row["seconds"] = time.time() - t
+        res["screen"].append(row)
+        print({k: v for k, v in row.items() if k != "info"}, flush=True)
+        save(13, res)
+    ok = [r for r in res["screen"] if "error" not in r]
+    rank = sorted(ok, key=lambda r: -max(r["max_gain_transcription"], r["max_gain_activity"]))
+    for r in rank[:8] + rank[-2:]:
+        mode, K, dt, g = r["mode"], r["K"], r["delta_over_tau"], r["gamma"]
+        st, p, s, theta, tau, info = setup("full", mode, K, dt=dt, gamma=g)
+        row = {"mode": mode, "K": K, "delta_over_tau": dt, "gamma": g, "noise_free_logF": r["logF"]}
+        t = time.time()
+        try:
+            q, log = train_gd.train_noisy(model.init_params(st, C, noise=True), st, s, theta, tau, r["lr"], mode, 0, optimizer="adam", steps=steps)
+            quiet = {k: v.clone() for k, v in q.items()}  # same weights, noise switched off
+            quiet["u_eta"], quiet["u_zeta"] = quiet["u_eta"] * 0 - 50, quiet["u_zeta"] * 0 - 50
+            se, sz = fitness.sigmas(q["u_eta"]), fitness.sigmas(q["u_zeta"])[st.senses]
+            row |= {"noisy_logF": log["eval"][-1][1], "noise_switched_off_logF": train_gd.evaluate(quiet, st, s, theta, tau),
+                    "max_sigma_transcription": float(se[: st.n_reg].max()), "max_sigma_activity": float(sz.max()),
+                    "max_sigma_output": float(se[st.n_reg :].max()), "n_sigma_above_0.05_regulators": int((se[: st.n_reg] > 0.05).sum() + (sz > 0.05).sum()),
+                    "n_sigma_above_0.05_outputs": int((se[st.n_reg :] > 0.05).sum()), "train_ess_min": log["train_ess_min"],
+                    "levels": log["levels"][:: max(1, len(log["levels"]) // 15)], "eval": [(e[0], e[1]) for e in log["eval"][:: max(1, len(log["eval"]) // 20)]]}
+        except (FloatingPointError, torch.cuda.OutOfMemoryError) as err:
+            row["error"] = f"{type(err).__name__}: {err}"[:150]
+            torch.cuda.empty_cache()
+        row["seconds"] = time.time() - t
+        res["noisy"].append(row)
+        print({k: v for k, v in row.items() if k not in ("levels", "eval")}, flush=True)
+        save(13, res)
 
 
 if __name__ == "__main__":
