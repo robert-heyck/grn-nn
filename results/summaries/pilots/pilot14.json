@@ -1,0 +1,497 @@
+[
+ {
+  "label": "below capacity",
+  "mode": 2,
+  "K": 4,
+  "delta_over_tau": 2,
+  "gamma": 0.5,
+  "rows": [
+   {
+    "step": 0,
+    "logF": -1.6149680614471436,
+    "max_transcription": 0.0005885771699710909,
+    "n_transcription": 0,
+    "max_activity": 0.00019346318667155533,
+    "n_activity": 0,
+    "max_output": 0.0004859427781370786,
+    "n_output": 0
+   },
+   {
+    "step": 1,
+    "logF": -1.5552096366882324,
+    "max_transcription": 0.0010949985681193092,
+    "n_transcription": 1,
+    "max_activity": 0.00018621071810170797,
+    "n_activity": 0,
+    "max_output": 0.0004856595919440975,
+    "n_output": 0
+   },
+   {
+    "step": 3,
+    "logF": -1.4166659116744995,
+    "max_transcription": 0.0005996863602357584,
+    "n_transcription": 0,
+    "max_activity": 0.00018106895392500888,
+    "n_activity": 0,
+    "max_output": 0.0004813327973977997,
+    "n_output": 0
+   },
+   {
+    "step": 10,
+    "logF": -1.094935655593872,
+    "max_transcription": 0.00017307615462806644,
+    "n_transcription": 0,
+    "max_activity": 0.0001371207479537504,
+    "n_activity": 0,
+    "max_output": 0.00045047229683592655,
+    "n_output": 0
+   },
+   {
+    "step": 30,
+    "logF": -0.7484430074691772,
+    "max_transcription": 9.654740942059694e-05,
+    "n_transcription": 0,
+    "max_activity": 9.654128538516526e-05,
+    "n_activity": 0,
+    "max_output": 0.00015805979088174123,
+    "n_output": 0
+   },
+   {
+    "step": 100,
+    "logF": -0.5893252491950989,
+    "max_transcription": -4.3071027202527737e-13,
+    "n_transcription": 0,
+    "max_activity": -4.3071027202527737e-13,
+    "n_activity": 0,
+    "max_output": -2.4319750785384415e-08,
+    "n_output": 0
+   },
+   {
+    "step": 300,
+    "logF": -0.43131357431411743,
+    "max_transcription": 2.1535513601263868e-13,
+    "n_transcription": 0,
+    "max_activity": 2.1535513601263868e-13,
+    "n_activity": 0,
+    "max_output": -8.923058853049662e-09,
+    "n_output": 0
+   },
+   {
+    "step": 1000,
+    "logF": -0.23447465896606445,
+    "max_transcription": 1.57991239533804e-08,
+    "n_transcription": 0,
+    "max_activity": -1.0767756800631934e-13,
+    "n_activity": 0,
+    "max_output": -3.4473159588699516e-09,
+    "n_output": 0
+   },
+   {
+    "step": 1999,
+    "logF": -0.19999593496322632,
+    "max_transcription": 5.293677283102242e-06,
+    "n_transcription": 0,
+    "max_activity": 2.6919392001579836e-13,
+    "n_activity": 0,
+    "max_output": -1.213117143131127e-09,
+    "n_output": 0
+   }
+  ]
+ },
+ {
+  "label": "near capacity",
+  "mode": 2,
+  "K": 8,
+  "delta_over_tau": 2,
+  "gamma": 0.5,
+  "rows": [
+   {
+    "step": 0,
+    "logF": -1.6192574501037598,
+    "max_transcription": 0.0005487770091776062,
+    "n_transcription": 0,
+    "max_activity": 0.00024967251429898083,
+    "n_activity": 0,
+    "max_output": 0.0004945656455166197,
+    "n_output": 0
+   },
+   {
+    "step": 1,
+    "logF": -1.5460312366485596,
+    "max_transcription": 0.0003786698711444541,
+    "n_transcription": 0,
+    "max_activity": 0.0002468879025351248,
+    "n_activity": 0,
+    "max_output": 0.0004936982005593002,
+    "n_output": 0
+   },
+   {
+    "step": 3,
+    "logF": -1.4180331230163574,
+    "max_transcription": 0.0006620117814735515,
+    "n_transcription": 0,
+    "max_activity": 0.00023275229176582902,
+    "n_activity": 0,
+    "max_output": 0.0004891529549560752,
+    "n_output": 0
+   },
+   {
+    "step": 10,
+    "logF": -1.1237694025039673,
+    "max_transcription": 0.0002788648549659862,
+    "n_transcription": 0,
+    "max_activity": 0.00016960524512444857,
+    "n_activity": 0,
+    "max_output": 0.0004539422617310954,
+    "n_output": 0
+   },
+   {
+    "step": 30,
+    "logF": -0.8132437467575073,
+    "max_transcription": 0.00011226119288653151,
+    "n_transcription": 0,
+    "max_activity": 0.0001122828028904169,
+    "n_activity": 0,
+    "max_output": 0.00023098202835835784,
+    "n_output": 0
+   },
+   {
+    "step": 100,
+    "logF": -0.6836260557174683,
+    "max_transcription": 9.770567461263603e-09,
+    "n_transcription": 0,
+    "max_activity": 0.0,
+    "n_activity": 0,
+    "max_output": -4.3608053099312995e-08,
+    "n_output": 0
+   },
+   {
+    "step": 300,
+    "logF": -0.603617787361145,
+    "max_transcription": 1.5845765520786143e-07,
+    "n_transcription": 0,
+    "max_activity": 1.0767756800631934e-13,
+    "n_activity": 0,
+    "max_output": -1.3238531734712964e-08,
+    "n_output": 0
+   },
+   {
+    "step": 1000,
+    "logF": -0.45793139934539795,
+    "max_transcription": 2.1535513601263868e-13,
+    "n_transcription": 0,
+    "max_activity": 1.0767756800631934e-13,
+    "n_activity": 0,
+    "max_output": -3.512913547802797e-09,
+    "n_output": 0
+   },
+   {
+    "step": 1999,
+    "logF": -0.4186282753944397,
+    "max_transcription": 1.0767756800631934e-13,
+    "n_transcription": 0,
+    "max_activity": 0.0,
+    "n_activity": 0,
+    "max_output": -1.2574251099570168e-09,
+    "n_output": 0
+   }
+  ]
+ },
+ {
+  "label": "above capacity",
+  "mode": 2,
+  "K": 16,
+  "delta_over_tau": 2,
+  "gamma": 0.5,
+  "rows": [
+   {
+    "step": 0,
+    "logF": -1.629086971282959,
+    "max_transcription": 0.00048116702817187836,
+    "n_transcription": 0,
+    "max_activity": 0.00033269223655144,
+    "n_activity": 0,
+    "max_output": 0.0005744613540797647,
+    "n_output": 0
+   },
+   {
+    "step": 1,
+    "logF": -1.5732710361480713,
+    "max_transcription": 0.0011105062856050514,
+    "n_transcription": 1,
+    "max_activity": 0.0003250499786611455,
+    "n_activity": 0,
+    "max_output": 0.0005706196953756999,
+    "n_output": 0
+   },
+   {
+    "step": 3,
+    "logF": -1.4428513050079346,
+    "max_transcription": 0.0007758224091202017,
+    "n_transcription": 0,
+    "max_activity": 0.00034856536040466326,
+    "n_activity": 0,
+    "max_output": 0.0005642070164034121,
+    "n_output": 0
+   },
+   {
+    "step": 10,
+    "logF": -1.1508395671844482,
+    "max_transcription": 0.0003181802997273789,
+    "n_transcription": 0,
+    "max_activity": 0.00021472438402711497,
+    "n_activity": 0,
+    "max_output": 0.00048303149426693183,
+    "n_output": 0
+   },
+   {
+    "step": 30,
+    "logF": -0.8577960729598999,
+    "max_transcription": 9.099466724503835e-05,
+    "n_transcription": 0,
+    "max_activity": 9.113588538116789e-05,
+    "n_activity": 0,
+    "max_output": 0.00019433057088133335,
+    "n_output": 0
+   },
+   {
+    "step": 100,
+    "logF": -0.7438095808029175,
+    "max_transcription": 4.132142006695932e-09,
+    "n_transcription": 0,
+    "max_activity": 4.307102720252774e-13,
+    "n_activity": 0,
+    "max_output": -5.2657696861438546e-08,
+    "n_output": 0
+   },
+   {
+    "step": 300,
+    "logF": -0.7107566595077515,
+    "max_transcription": 3.118288003579652e-08,
+    "n_transcription": 0,
+    "max_activity": 1.0767756800631933e-13,
+    "n_activity": 0,
+    "max_output": -4.1780913470920405e-08,
+    "n_output": 0
+   },
+   {
+    "step": 1000,
+    "logF": -0.6285009384155273,
+    "max_transcription": 5.383878400315968e-13,
+    "n_transcription": 0,
+    "max_activity": 5.383878400315968e-13,
+    "n_activity": 0,
+    "max_output": -3.572877549748615e-08,
+    "n_output": 0
+   },
+   {
+    "step": 1999,
+    "logF": -0.5956507921218872,
+    "max_transcription": 5.260422566324003e-06,
+    "n_transcription": 0,
+    "max_activity": -1.0767756800631934e-13,
+    "n_activity": 0,
+    "max_output": -1.5602367201596344e-08,
+    "n_output": 0
+   }
+  ]
+ },
+ {
+  "label": "below capacity",
+  "mode": 3,
+  "K": 16,
+  "delta_over_tau": 2,
+  "gamma": 0.5,
+  "rows": [
+   {
+    "step": 0,
+    "logF": -1.629086971282959,
+    "max_transcription": 0.00048116702817187836,
+    "n_transcription": 0,
+    "max_activity": 0.00033269223655144,
+    "n_activity": 0,
+    "max_output": 0.0005744613540797647,
+    "n_output": 0
+   },
+   {
+    "step": 1,
+    "logF": -1.477895975112915,
+    "max_transcription": 0.009326096469459536,
+    "n_transcription": 7,
+    "max_activity": 0.01646658375134979,
+    "n_activity": 6,
+    "max_output": 0.0005065926123807383,
+    "n_output": 0
+   },
+   {
+    "step": 3,
+    "logF": -1.0243275165557861,
+    "max_transcription": 0.00807880028680161,
+    "n_transcription": 5,
+    "max_activity": 0.004883425224260506,
+    "n_activity": 3,
+    "max_output": 0.00032663167068003015,
+    "n_output": 0
+   },
+   {
+    "step": 10,
+    "logF": -0.8371337652206421,
+    "max_transcription": 0.000579476795785323,
+    "n_transcription": 0,
+    "max_activity": 0.0002974536377127381,
+    "n_activity": 0,
+    "max_output": 0.000135688750379223,
+    "n_output": 0
+   },
+   {
+    "step": 30,
+    "logF": -0.7503317594528198,
+    "max_transcription": 1.7670997297777017e-05,
+    "n_transcription": 0,
+    "max_activity": 1.730357458291521e-05,
+    "n_activity": 0,
+    "max_output": 6.805861494365599e-05,
+    "n_output": 0
+   },
+   {
+    "step": 100,
+    "logF": -0.6969579458236694,
+    "max_transcription": -3.7030381738025763e-06,
+    "n_transcription": 0,
+    "max_activity": -1.8555690232635656e-05,
+    "n_activity": 0,
+    "max_output": -4.278847158975205e-08,
+    "n_output": 0
+   },
+   {
+    "step": 300,
+    "logF": -0.29022836685180664,
+    "max_transcription": -0.0002373361155222095,
+    "n_transcription": 0,
+    "max_activity": -0.0006412402805431489,
+    "n_activity": 0,
+    "max_output": -6.807614591033241e-08,
+    "n_output": 0
+   },
+   {
+    "step": 1000,
+    "logF": -0.015703465789556503,
+    "max_transcription": -0.0005256215682537637,
+    "n_transcription": 0,
+    "max_activity": -0.0014236870292619946,
+    "n_activity": 0,
+    "max_output": -5.870282430912092e-09,
+    "n_output": 0
+   },
+   {
+    "step": 1999,
+    "logF": -0.0013269057963043451,
+    "max_transcription": -0.000610570269694815,
+    "n_transcription": 0,
+    "max_activity": -0.001508687080691298,
+    "n_activity": 0,
+    "max_output": -2.1365217558032975e-09,
+    "n_output": 0
+   }
+  ]
+ },
+ {
+  "label": "mode 1",
+  "mode": 1,
+  "K": 4,
+  "delta_over_tau": 2,
+  "gamma": 0.5,
+  "rows": [
+   {
+    "step": 0,
+    "logF": -1.6149680614471436,
+    "max_transcription": 0.0005885771699710909,
+    "n_transcription": 0,
+    "max_activity": 0.00019346318667155533,
+    "n_activity": 0,
+    "max_output": 0.0004859427781370786,
+    "n_output": 0
+   },
+   {
+    "step": 1,
+    "logF": -1.5552096366882324,
+    "max_transcription": 0.0010949985681193092,
+    "n_transcription": 1,
+    "max_activity": 0.00018621071810170797,
+    "n_activity": 0,
+    "max_output": 0.0004856595919440975,
+    "n_output": 0
+   },
+   {
+    "step": 3,
+    "logF": -1.4166659116744995,
+    "max_transcription": 0.0005996863602357584,
+    "n_transcription": 0,
+    "max_activity": 0.00018106895392500888,
+    "n_activity": 0,
+    "max_output": 0.0004813327973977997,
+    "n_output": 0
+   },
+   {
+    "step": 10,
+    "logF": -1.094935655593872,
+    "max_transcription": 0.00017307615462806644,
+    "n_transcription": 0,
+    "max_activity": 0.0001371207479537504,
+    "n_activity": 0,
+    "max_output": 0.00045047229683592655,
+    "n_output": 0
+   },
+   {
+    "step": 30,
+    "logF": -0.7484430074691772,
+    "max_transcription": 9.654740942059694e-05,
+    "n_transcription": 0,
+    "max_activity": 9.654128538516526e-05,
+    "n_activity": 0,
+    "max_output": 0.00015805979088174123,
+    "n_output": 0
+   },
+   {
+    "step": 100,
+    "logF": -0.591126561164856,
+    "max_transcription": 2.5553733504236535e-07,
+    "n_transcription": 0,
+    "max_activity": 1.6736383735769426e-07,
+    "n_activity": 0,
+    "max_output": -2.431617546990014e-08,
+    "n_output": 0
+   },
+   {
+    "step": 300,
+    "logF": -0.4784255027770996,
+    "max_transcription": 1.655413980433886e-07,
+    "n_transcription": 0,
+    "max_activity": 0.0,
+    "n_activity": 0,
+    "max_output": -7.58074783631271e-09,
+    "n_output": 0
+   },
+   {
+    "step": 1000,
+    "logF": -0.3607341945171356,
+    "max_transcription": 1.5358510676402297e-09,
+    "n_transcription": 0,
+    "max_activity": 1.0767756800631934e-13,
+    "n_activity": 0,
+    "max_output": -2.516693387699891e-09,
+    "n_output": 0
+   },
+   {
+    "step": 1999,
+    "logF": -0.33400797843933105,
+    "max_transcription": 7.157107443116237e-06,
+    "n_transcription": 0,
+    "max_activity": 0.0,
+    "n_activity": 0,
+    "max_output": -2.237336971088798e-09,
+    "n_output": 0
+   }
+  ]
+ }
+]

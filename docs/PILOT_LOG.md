@@ -306,3 +306,17 @@ processes used too much memory). The results below are from the relaunch.
   An output gene's own noise had no meaningful positive gain in any setting.
 - **Limits:** tests single nodes at zero noise around trained solutions, so a joint change of weights and noise could in
   principle still help; K up to 16 in mode 2; only Adam.
+
+## Pilot 14: does noise help during training?
+
+- **Question:** does a little noise in any node raise log F at some point in a run, below, near or above capacity?
+- **Test:** noise-free Adam training (2,000 steps, one seed, delta/tau = 2, gamma = 0.5); largest gain of any node (per unit
+  variance, positive = helps) at 9 steps, in mode 2 with K = 4, 8, 16, mode 3 with K = 16 and mode 1 with K = 4. Labels are
+  by final log F: mode 2 fits at K = 4 and 8 and not at 16.
+- **Result:** a small benefit at the very start, gone by step 100. Mode 2 and mode 1: largest gain 0.001, at most 1 node above
+  0.001, falling to about 0.0002-0.0005 by step 10 and effectively 0 by step 100, the same at K = 4, 8, 16. Mode 3 (K = 16): largest
+  0.016 at step 1 (6-7 nodes of each TF noise type above 0.001), 0.0006 by step 10, negative from step 300. So there is no
+  sign that above capacity keeps noise useful.
+- **Reading:** a gain of 0.016 is a rise in log F of 0.016 only if the noise variance were 1; at the starting level 0.01 (variance
+  1e-4) it is negligible, and noise would have to grow 100-fold in under 100 steps, which Adam at these rates cannot do.
+  Part of the early gain may come from noise shifting the mean (curvature), not from spreading bets; not separated.
