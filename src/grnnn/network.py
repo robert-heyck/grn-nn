@@ -267,6 +267,50 @@ def load_sensors(path: Path, regulators: set) -> tuple:
     return signals, links.assign(signal_index=links["signal"].map(number))
 
 
+def prune_signals(signals: pd.DataFrame, links: pd.DataFrame, edges: pd.DataFrame, outputs: set) -> tuple:
+    """Remove signals that cannot matter and merge signals that act identically (SPEC section 4).
+
+    Dead: no sensing node of the signal is an ancestor of an output node, so no output can
+    respond. Redundant: signals acting on exactly the same nodes with the same signs, or with
+    all signs flipped, enter the model only through one combination, so they are merged into
+    one signal. The merged signal keeps the name and signs of a representative: the
+    alphabetically first member that is positive on the group's first sensing node
+    (alphabetical), or the alphabetically first member if none is.
+
+    Args: signals, links: from load_sensors; edges: kept edges (regulator, target);
+        outputs: names of the output nodes.
+    Returns: (signals, links, n_dead, n_merged). signals gains the column 'members': the
+        original signals joined by '|', each with its sign relative to the representative
+        (e.g. '+L-arabinose|-D-fucose'). links keeps only the representatives' rows;
+        signal_index is renumbered. n_dead, n_merged: numbers of signals removed.
+    """
+    graph = nx.DiGraph()
+    graph.add_nodes_from(links["node"])
+    graph.add_edges_from(zip(edges["regulator"], edges["target"]))
+    reaches_output = {v for v in set(links["node"]) if nx.descendants(graph, v) & outputs}
+    groups = defaultdict(list)  # (nodes, signs relative to the first node) -> [(signal, sign on first node)]
+    n_dead = 0
+    for name in signals["name"]:  # kind then name order, so members come out alphabetical
+        rows = links[links["signal"] == name].sort_values("node")
+        if not set(rows["node"]) & reaches_output:
+            n_dead += 1
+            continue
+        first = int(rows["sign"].iloc[0])
+        kind = signals.loc[signals["name"] == name, "kind"].iloc[0]
+        groups[(kind, tuple(rows["node"]), tuple(rows["sign"] * first))].append((name, first))
+    keep, members = [], {}
+    for group in groups.values():
+        rep, rep_sign = next((m for m in group if m[1] > 0), group[0])
+        keep.append(rep)
+        members[rep] = "|".join(("+" if sign == rep_sign else "-") + name for name, sign in group)
+    signals = signals[signals["name"].isin(keep)].reset_index(drop=True)
+    signals = signals.assign(index=range(len(signals)), members=signals["name"].map(members))
+    number = dict(zip(signals["name"], signals["index"]))
+    links = links[links["signal"].isin(keep)]
+    links = links.assign(signal_index=links["signal"].map(number)).reset_index(drop=True)
+    return signals, links, n_dead, sum(len(g) - 1 for g in groups.values())
+
+
 def responsive_nodes(edges: pd.DataFrame, sensing: set) -> set:
     """Nodes whose value can depend on a signal: sensing nodes and everything downstream.
 
@@ -355,6 +399,8 @@ def build_network(raw_dir: Path, sensor_table: Path, seed: int = 0) -> dict:
     removed = removed.sort_values(["reason", "target", "regulator"], ignore_index=True)
 
     signals, sensors = load_sensors(sensor_table, set(designated))
+    n_curated = len(signals)
+    signals, sensors, n_dead, n_merged = prune_signals(signals, sensors, kept, set(outputs))
     sensors = sensors.assign(node_index=sensors["node"].map(index))
     sensors = sensors.sort_values(["node_index", "signal_index"], ignore_index=True)
     responsive = responsive_nodes(kept, set(sensors["node"]))
@@ -365,6 +411,9 @@ def build_network(raw_dir: Path, sensor_table: Path, seed: int = 0) -> dict:
         "regulondb_release": "14.5.1",
         "seed": seed,
         "n_signals": len(signals),
+        "n_signals_curated": n_curated,
+        "n_signals_dead_removed": n_dead,
+        "n_signals_merged_away": n_merged,
         "n_sensor_links": len(sensors),
         "n_sensing_nodes": int(sensors["node"].nunique()),
         # n_eff counts TFs; sigma factors are TF-like, so both counts are given

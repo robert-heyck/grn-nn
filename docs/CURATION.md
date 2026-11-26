@@ -28,13 +28,15 @@ Used: TFSet, NetworkRegulatorGene, NetworkSigmaGene, GeneProductSet, OperonSet.
    remain, in 23 levels.
 6. **Signals.** One signal per effector molecule, shared by the TFs that sense it; one per
    TF known through its phosphorylated form; one per sigma factor. 143 signals act on 132
-   nodes through 161 links. Duplicate names were merged and eight well-known missing
+   nodes through 161 links. Two signals whose sensors (YebK, AlaS) regulate nothing are
+   removed, and signals acting on the same nodes with the same (or all opposite) signs are
+   merged, leaving 123 signals on 130 nodes through 141 links. Duplicate names were merged and eight well-known missing
    sensors added (`data/curated/sensor_table.tsv` gives the source of each link).
 
 ## Result
 
 2,081 nodes (242 TFs, 6 sigma factors, 1,833 outputs); output in-degree median 2, mean
-2.4; n_eff = 205 TFs (211 with sigma factors); 47 output nodes have no signal upstream.
+2.4; n_eff = 204 TFs (210 with sigma factors); 47 output nodes have no signal upstream.
 
 ## Known simplifications
 

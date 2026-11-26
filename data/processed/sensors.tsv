@@ -1,162 +1,142 @@
 node	signal	sign	kind	source	signal_index	node_index
-AlsR	D-allose	-1	molecule	RegulonDB 14.5.1	20	2
-ArsR	antimonite	-1	molecule	RegulonDB 14.5.1	64	3
-ArsR	arsenite	-1	molecule	RegulonDB 14.5.1	65	3
-AtoC	phosphorylation:AtoC	1	phosphorylation	RegulonDB 14.5.1	110	4
-BasR	phosphorylation:BasR	1	phosphorylation	RegulonDB 14.5.1	112	5
-BirA	biotinyl-5'-adenylate	1	molecule	RegulonDB 14.5.1	67	6
-BtsR	phosphorylation:BtsR	1	phosphorylation	RegulonDB 14.5.1	114	7
-CRP	cyclic-AMP	1	molecule	RegulonDB 14.5.1	72	8
-CueR	Cu+	1	molecule	RegulonDB 14.5.1	19	11
-FrmR	formaldehyde	-1	molecule	RegulonDB 14.5.1	75	18
-GalR	D-galactose	1	molecule	RegulonDB 14.5.1	24	19
-GlrR	phosphorylation:GlrR	1	phosphorylation	RegulonDB 14.5.1	121	21
-GntR	D-gluconate	-1	molecule	RegulonDB 14.5.1	25	22
-IscR	a [2Fe-2S] iron-sulfur cluster	1	molecule	RegulonDB 14.5.1	58	25
-KdpE	phosphorylation:KdpE	1	phosphorylation	RegulonDB 14.5.1	123	26
-MntR	Mn2+	1	molecule	RegulonDB 14.5.1	48	29
-ModE	molybdate	1	molecule	RegulonDB 14.5.1	87	30
-MprA	2,4-dinitrophenol	-1	molecule	RegulonDB 14.5.1	6	31
-MprA	carbonylcyanide m-chlorophenylhydrazone	-1	molecule	RegulonDB 14.5.1	69	31
-MprA	salicylate	-1	molecule	RegulonDB 14.5.1	96	31
-NanR	N-acetylneuraminate	-1	molecule	RegulonDB 14.5.1	51	34
-NrdR	Zn2+	1	molecule	RegulonDB 14.5.1	57	36
-NsrR	nitric oxide	-1	molecule	RegulonDB 14.5.1	88	37
-PaaX	phenylacetyl-CoA	-1	molecule	RegulonDB 14.5.1	90	38
-PtrR	4-aminobutanoate	-1	molecule	RegulonDB 14.5.1	12	42
-PtrR	L-glutamate	-1	molecule	RegulonDB 14.5.1	39	42
-PtrR	L-glutamine	1	molecule	RegulonDB 14.5.1	40	42
-PyrR	pyruvate	1	molecule	RegulonDB 14.5.1	93	44
-RcdA	trimethylamine N-oxide	-1	molecule	RegulonDB 14.5.1	101	46
-RcdA	tris	-1	molecule	RegulonDB 14.5.1	102	46
-RcnR	Co2+	-1	molecule	RegulonDB 14.5.1	18	48
-RcnR	Ni2+	-1	molecule	RegulonDB 14.5.1	54	48
-RutR	thymine	-1	molecule	RegulonDB 14.5.1	100	50
-RutR	uracil	-1	molecule	RegulonDB 14.5.1	103	50
-TorR	phosphorylation:TorR	1	phosphorylation	PMID 11274133	133	52
-TrpR	L-tryptophan	1	molecule	RegulonDB 14.5.1	46	53
-UlaR	L-ascorbate 6-phosphate	-1	molecule	RegulonDB 14.5.1	35	55
-YebK	2-dehydro-3-deoxy-D-gluconate 6-phosphate	-1	molecule	RegulonDB 14.5.1	8	57
-YegW	ADP-α-D-glucose	-1	molecule	RegulonDB 14.5.1	16	59
-Zur	Zn2+	1	molecule	RegulonDB 14.5.1	57	65
-ComR	Cu+	-1	molecule	RegulonDB 14.5.1	19	67
-CsqR	6-sulfo-D-quinovose	-1	molecule	RegulonDB 14.5.1	14	68
-CytR	cytidine	-1	molecule	RegulonDB 14.5.1	73	69
-DgoR	D-galactonate	-1	molecule	RegulonDB 14.5.1	23	70
-DksA	ppGpp	1	molecule	RegulonDB 14.5.1	91	72
-DsdC	D-serine	1	molecule	RegulonDB 14.5.1	27	73
-FrlR	N6-(1-deoxy-6-O-phospho-D-fructos-1-yl)-L-lysine	-1	molecule	RegulonDB 14.5.1	52	74
-Fur	Fe2+	1	molecule	RegulonDB 14.5.1	31	75
-GalS	D-galactose	1	molecule	RegulonDB 14.5.1	24	76
-GlpR	glycerol	-1	molecule	RegulonDB 14.5.1	78	77
-GlpR	sn-glycerol 3-phosphate	-1	molecule	RegulonDB 14.5.1	97	77
-IdnR	5-dehydro-D-gluconate	1	molecule	RegulonDB 14.5.1	13	80
-LacI	allolactose	-1	molecule	RegulonDB 14.5.1	62	81
+AlsR	D-allose	-1	molecule	RegulonDB 14.5.1	17	2
+ArsR	antimonite	-1	molecule	RegulonDB 14.5.1	55	3
+AtoC	phosphorylation:AtoC	1	phosphorylation	RegulonDB 14.5.1	90	4
+BasR	phosphorylation:BasR	1	phosphorylation	RegulonDB 14.5.1	92	5
+BirA	biotinyl-5'-adenylate	1	molecule	RegulonDB 14.5.1	56	6
+BtsR	phosphorylation:BtsR	1	phosphorylation	RegulonDB 14.5.1	94	7
+CRP	cyclic-AMP	1	molecule	RegulonDB 14.5.1	59	8
+CueR	Cu+	1	molecule	RegulonDB 14.5.1	16	11
+FrmR	formaldehyde	-1	molecule	RegulonDB 14.5.1	61	18
+GalR	D-galactose	1	molecule	RegulonDB 14.5.1	20	19
+GlrR	phosphorylation:GlrR	1	phosphorylation	RegulonDB 14.5.1	101	21
+GntR	D-gluconate	-1	molecule	RegulonDB 14.5.1	21	22
+IscR	a [2Fe-2S] iron-sulfur cluster	1	molecule	RegulonDB 14.5.1	50	25
+KdpE	phosphorylation:KdpE	1	phosphorylation	RegulonDB 14.5.1	103	26
+MntR	Mn2+	1	molecule	RegulonDB 14.5.1	41	29
+ModE	molybdate	1	molecule	RegulonDB 14.5.1	73	30
+MprA	2,4-dinitrophenol	-1	molecule	RegulonDB 14.5.1	5	31
+MprA	salicylate	-1	molecule	RegulonDB 14.5.1	81	31
+NanR	N-acetylneuraminate	-1	molecule	RegulonDB 14.5.1	44	34
+NrdR	Zn2+	1	molecule	RegulonDB 14.5.1	49	36
+NsrR	nitric oxide	-1	molecule	RegulonDB 14.5.1	74	37
+PaaX	phenylacetyl-CoA	-1	molecule	RegulonDB 14.5.1	76	38
+PtrR	L-glutamine	1	molecule	RegulonDB 14.5.1	34	42
+PyrR	pyruvate	1	molecule	RegulonDB 14.5.1	79	44
+RcdA	trimethylamine N-oxide	-1	molecule	RegulonDB 14.5.1	83	46
+RcnR	Co2+	-1	molecule	RegulonDB 14.5.1	15	48
+RcnR	Ni2+	-1	molecule	RegulonDB 14.5.1	47	48
+RutR	thymine	-1	molecule	RegulonDB 14.5.1	82	50
+TorR	phosphorylation:TorR	1	phosphorylation	PMID 11274133	113	52
+TrpR	L-tryptophan	1	molecule	RegulonDB 14.5.1	40	53
+UlaR	L-ascorbate 6-phosphate	-1	molecule	RegulonDB 14.5.1	30	55
+YegW	ADP-α-D-glucose	-1	molecule	RegulonDB 14.5.1	13	59
+Zur	Zn2+	1	molecule	RegulonDB 14.5.1	49	65
+ComR	Cu+	-1	molecule	RegulonDB 14.5.1	16	67
+CsqR	6-sulfo-D-quinovose	-1	molecule	RegulonDB 14.5.1	11	68
+CytR	cytidine	-1	molecule	RegulonDB 14.5.1	60	69
+DgoR	D-galactonate	-1	molecule	RegulonDB 14.5.1	19	70
+DksA	ppGpp	1	molecule	RegulonDB 14.5.1	77	72
+DsdC	D-serine	1	molecule	RegulonDB 14.5.1	23	73
+FrlR	N6-(1-deoxy-6-O-phospho-D-fructos-1-yl)-L-lysine	-1	molecule	RegulonDB 14.5.1	45	74
+Fur	Fe2+	1	molecule	RegulonDB 14.5.1	27	75
+GalS	D-galactose	1	molecule	RegulonDB 14.5.1	20	76
+GlpR	glycerol	-1	molecule	RegulonDB 14.5.1	64	77
+IdnR	5-dehydro-D-gluconate	1	molecule	RegulonDB 14.5.1	10	80
+LacI	allolactose	-1	molecule	RegulonDB 14.5.1	53	81
 LsrR	(2S)-2-hydroxy-3,4-dioxopentyl phosphate	-1	molecule	RegulonDB 14.5.1	0	82
-LsrR	(4S)-4,5-dihydroxypentane-2,3-dione	-1	molecule	RegulonDB 14.5.1	3	82
-LsrR	autoinducer 2	-1	molecule	RegulonDB 14.5.1	66	82
-MelR	melibiose	1	molecule	RegulonDB 14.5.1	85	83
-MhpR	3-(3-hydroxyphenyl)propanoate	1	molecule	RegulonDB 14.5.1	10	84
-NagC	N-acetyl-D-glucosamine 6-phosphate	-1	molecule	RegulonDB 14.5.1	49	85
-NemR	methylglyoxal	-1	molecule	RegulonDB 14.5.1	86	86
-NorR	nitric oxide	1	molecule	PMID 18433632	88	87
-RbsR	D-ribose	1	molecule	RegulonDB 14.5.1	26	88
-UxuR	D-fructuronate	-1	molecule	RegulonDB 14.5.1	21	90
-UxuR	α-D-galacturonate	-1	molecule	RegulonDB 14.5.1	105	90
-UxuR	α-D-glucuronate	-1	molecule	RegulonDB 14.5.1	106	90
-FadR	an acyl-CoA	1	molecule	RegulonDB 14.5.1	63	92
-MetJ	S-adenosyl-L-methionine	1	molecule	RegulonDB 14.5.1	55	94
-MetJ	S-methyl-5'-thioadenosine	-1	molecule	RegulonDB 14.5.1	56	94
-MetJ	adenine	-1	molecule	RegulonDB 14.5.1	59	94
-PurR	hypoxanthine	1	molecule	RegulonDB 14.5.1	83	95
-XynR	D-xylonate	1	molecule	RegulonDB 14.5.1	30	97
-FNR	oxygen	-1	molecule	PMID 9282732	89	99
-ArcA	phosphorylation:ArcA	1	phosphorylation	RegulonDB 14.5.1	109	103
-H-NS	2-C-methyl-D-erythritol-2,4-cyclodiphosphate	-1	molecule	RegulonDB 14.5.1	7	104
-NarL	phosphorylation:NarL	1	phosphorylation	RegulonDB 14.5.1	124	106
-NfeR	Ni2+	-1	molecule	RegulonDB 14.5.1	54	107
-ArgR	L-arginine	1	molecule	PMID 1640457	34	109
-DcuR	phosphorylation:DcuR	1	phosphorylation	RegulonDB 14.5.1	118	111
-LldR	(S)-lactate	1	molecule	RegulonDB 14.5.1	5	113
-RcsB	phosphorylation:RcsB	1	phosphorylation	RegulonDB 14.5.1	131	115
-XylR	α-D-xylopyranose	1	molecule	RegulonDB 14.5.1	107	116
-AraC	D-fucose	-1	molecule	RegulonDB 14.5.1	22	117
-AraC	L-arabinose	1	molecule	PMID 20491933	33	117
-DpiA	phosphorylation:DpiA	1	phosphorylation	RegulonDB 14.5.1	119	118
-Lrp	L-leucine	1	molecule	RegulonDB 14.5.1	41	119
-AlaS	L-alanine	1	molecule	RegulonDB 14.5.1	32	121
-QseB	phosphorylation:QseB	1	phosphorylation	RegulonDB 14.5.1	130	123
-sigma54	sigma:sigma54	1	sigma	SPEC section 4	142	126
-FhlA	formate	1	molecule	RegulonDB 14.5.1	76	127
-NtrC	phosphorylation:NtrC	1	phosphorylation	RegulonDB 14.5.1	126	128
-sigma19	sigma:sigma19	1	sigma	SPEC section 4	137	130
-AllR	allantoin	1	molecule	RegulonDB 14.5.1	61	133
-AllR	glyoxylate	-1	molecule	RegulonDB 14.5.1	81	133
-AsnC	L-asparagine	-1	molecule	RegulonDB 14.5.1	36	134
-CaiF	L-carnitine	1	molecule	RegulonDB 14.5.1	37	135
-CynR	cyanate	1	molecule	RegulonDB 14.5.1	71	137
-GlaR	glutarate	-1	molecule	RegulonDB 14.5.1	77	139
-HcaR	3-phenylpropanoate	1	molecule	RegulonDB 14.5.1	11	141
-HprR	phosphorylation:HprR	1	phosphorylation	RegulonDB 14.5.1	122	142
+MelR	melibiose	1	molecule	RegulonDB 14.5.1	71	83
+MhpR	3-(3-hydroxyphenyl)propanoate	1	molecule	RegulonDB 14.5.1	8	84
+NagC	N-acetyl-D-glucosamine 6-phosphate	-1	molecule	RegulonDB 14.5.1	42	85
+NemR	methylglyoxal	-1	molecule	RegulonDB 14.5.1	72	86
+NorR	nitric oxide	1	molecule	PMID 18433632	74	87
+RbsR	D-ribose	1	molecule	RegulonDB 14.5.1	22	88
+UxuR	D-fructuronate	-1	molecule	RegulonDB 14.5.1	18	90
+UxuR	α-D-galacturonate	-1	molecule	RegulonDB 14.5.1	85	90
+UxuR	α-D-glucuronate	-1	molecule	RegulonDB 14.5.1	86	90
+FadR	an acyl-CoA	1	molecule	RegulonDB 14.5.1	54	92
+MetJ	S-adenosyl-L-methionine	1	molecule	RegulonDB 14.5.1	48	94
+PurR	hypoxanthine	1	molecule	RegulonDB 14.5.1	69	95
+XynR	D-xylonate	1	molecule	RegulonDB 14.5.1	26	97
+FNR	oxygen	-1	molecule	PMID 9282732	75	99
+ArcA	phosphorylation:ArcA	1	phosphorylation	RegulonDB 14.5.1	89	103
+H-NS	2-C-methyl-D-erythritol-2,4-cyclodiphosphate	-1	molecule	RegulonDB 14.5.1	6	104
+NarL	phosphorylation:NarL	1	phosphorylation	RegulonDB 14.5.1	104	106
+NfeR	Ni2+	-1	molecule	RegulonDB 14.5.1	47	107
+ArgR	L-arginine	1	molecule	PMID 1640457	29	109
+DcuR	phosphorylation:DcuR	1	phosphorylation	RegulonDB 14.5.1	98	111
+LldR	(S)-lactate	1	molecule	RegulonDB 14.5.1	4	113
+RcsB	phosphorylation:RcsB	1	phosphorylation	RegulonDB 14.5.1	111	115
+XylR	α-D-xylopyranose	1	molecule	RegulonDB 14.5.1	87	116
+AraC	L-arabinose	1	molecule	PMID 20491933	28	117
+DpiA	phosphorylation:DpiA	1	phosphorylation	RegulonDB 14.5.1	99	118
+Lrp	L-leucine	1	molecule	RegulonDB 14.5.1	35	119
+QseB	phosphorylation:QseB	1	phosphorylation	RegulonDB 14.5.1	110	123
+sigma54	sigma:sigma54	1	sigma	SPEC section 4	122	126
+FhlA	formate	1	molecule	RegulonDB 14.5.1	62	127
+NtrC	phosphorylation:NtrC	1	phosphorylation	RegulonDB 14.5.1	106	128
+sigma19	sigma:sigma19	1	sigma	SPEC section 4	117	130
+AllR	allantoin	1	molecule	RegulonDB 14.5.1	52	133
+AllR	glyoxylate	-1	molecule	RegulonDB 14.5.1	67	133
+AsnC	L-asparagine	-1	molecule	RegulonDB 14.5.1	31	134
+CaiF	L-carnitine	1	molecule	RegulonDB 14.5.1	32	135
+CynR	cyanate	1	molecule	RegulonDB 14.5.1	58	137
+GlaR	glutarate	-1	molecule	RegulonDB 14.5.1	63	139
+HcaR	3-phenylpropanoate	1	molecule	RegulonDB 14.5.1	9	141
+HprR	phosphorylation:HprR	1	phosphorylation	RegulonDB 14.5.1	102	142
 LeuO	(2S)-2-isopropylmalate	1	molecule	RegulonDB 14.5.1	1	144
-OmpR	phosphorylation:OmpR	1	phosphorylation	PMID 2668953	127	147
-PhoB	phosphorylation:PhoB	1	phosphorylation	RegulonDB 14.5.1	128	148
-SrlR	D-sorbitol	-1	molecule	RegulonDB 14.5.1	28	150
-UhpA	phosphorylation:UhpA	1	phosphorylation	RegulonDB 14.5.1	134	153
-UvrY	phosphorylation:UvrY	1	phosphorylation	RegulonDB 14.5.1	135	154
-XapR	xanthosine	1	molecule	RegulonDB 14.5.1	104	155
-AcrR	3,6-diaminoacridine	1	molecule	RegulonDB 14.5.1	9	164
-AcrR	cadaverine	-1	molecule	RegulonDB 14.5.1	68	164
-AcrR	ethidium	-1	molecule	RegulonDB 14.5.1	74	164
-AcrR	putrescine	-1	molecule	RegulonDB 14.5.1	92	164
-AcrR	rhodamine 6G	-1	molecule	RegulonDB 14.5.1	95	164
-AcrR	spermidine	-1	molecule	RegulonDB 14.5.1	98	164
-AllS	allantoin	1	molecule	RegulonDB 14.5.1	61	165
-ArgP	L-lysine	-1	molecule	RegulonDB 14.5.1	42	166
-CusR	phosphorylation:CusR	1	phosphorylation	RegulonDB 14.5.1	117	168
-Dan	L-tartrate	1	molecule	RegulonDB 14.5.1	45	169
-FucR	L-fuculose 1-phosphate	1	molecule	RegulonDB 14.5.1	38	171
-GcvA	glycine	-1	molecule	RegulonDB 14.5.1	79	173
+OmpR	phosphorylation:OmpR	1	phosphorylation	PMID 2668953	107	147
+PhoB	phosphorylation:PhoB	1	phosphorylation	RegulonDB 14.5.1	108	148
+SrlR	D-sorbitol	-1	molecule	RegulonDB 14.5.1	24	150
+UhpA	phosphorylation:UhpA	1	phosphorylation	RegulonDB 14.5.1	114	153
+UvrY	phosphorylation:UvrY	1	phosphorylation	RegulonDB 14.5.1	115	154
+XapR	xanthosine	1	molecule	RegulonDB 14.5.1	84	155
+AcrR	3,6-diaminoacridine	1	molecule	RegulonDB 14.5.1	7	164
+AcrR	putrescine	-1	molecule	RegulonDB 14.5.1	78	164
+AllS	allantoin	1	molecule	RegulonDB 14.5.1	52	165
+ArgP	L-lysine	-1	molecule	RegulonDB 14.5.1	36	166
+CusR	phosphorylation:CusR	1	phosphorylation	RegulonDB 14.5.1	97	168
+Dan	L-tartrate	1	molecule	RegulonDB 14.5.1	39	169
+FucR	L-fuculose 1-phosphate	1	molecule	RegulonDB 14.5.1	33	171
+GcvA	glycine	-1	molecule	RegulonDB 14.5.1	65	173
 PrpR	(2S,3S)-2-methylcitrate	1	molecule	RegulonDB 14.5.1	2	174
-ZraR	phosphorylation:ZraR	1	phosphorylation	RegulonDB 14.5.1	136	181
-DnaA	ADP	-1	molecule	RegulonDB 14.5.1	15	182
-DnaA	ATP	1	molecule	RegulonDB 14.5.1	17	182
-ExuR	α-D-galacturonate	1	molecule	RegulonDB 14.5.1	105	183
-ExuR	α-D-glucuronate	-1	molecule	RegulonDB 14.5.1	106	183
-SoxR	redox-cycling compounds	1	molecule	PMID 11179804	94	185
-sigma38	sigma:sigma38	1	sigma	SPEC section 4	141	186
-BolA	phosphorylation:BolA	1	phosphorylation	RegulonDB 14.5.1	113	189
-CpxR	phosphorylation:CpxR	1	phosphorylation	RegulonDB 14.5.1	115	190
-EvgA	phosphorylation:EvgA	1	phosphorylation	RegulonDB 14.5.1	120	192
-IlvY	(S)-2-acetolactate	1	molecule	RegulonDB 14.5.1	4	194
-MurR	N-acetyl-D-glucosamine 6-phosphate	-1	molecule	RegulonDB 14.5.1	49	195
-MurR	N-acetyl-D-muramate 6-phosphate	-1	molecule	RegulonDB 14.5.1	50	195
-OxyR	hydrogen peroxide	1	molecule	PMID 9497290	82	196
-PuuR	putrescine	-1	molecule	RegulonDB 14.5.1	92	197
-RhaR	L-rhamnose	1	molecule	RegulonDB 14.5.1	44	198
-BaeR	phosphorylation:BaeR	1	phosphorylation	RegulonDB 14.5.1	111	203
-RhaS	L-rhamnose	1	molecule	RegulonDB 14.5.1	44	207
-sigma24	sigma:sigma24	1	sigma	SPEC section 4	138	209
-sigma32	sigma:sigma32	1	sigma	SPEC section 4	140	211
-Cra	β-D-fructofuranose 1-phosphate	1	molecule	RegulonDB 14.5.1	108	212
-CreB	phosphorylation:CreB	1	phosphorylation	RegulonDB 14.5.1	116	213
-NarP	phosphorylation:NarP	1	phosphorylation	RegulonDB 14.5.1	125	216
-PhoP	phosphorylation:PhoP	1	phosphorylation	RegulonDB 14.5.1	129	217
-TyrR	L-phenylalanine	1	molecule	RegulonDB 14.5.1	43	218
-TyrR	L-tyrosine	1	molecule	RegulonDB 14.5.1	47	218
-ZntR	Zn2+	1	molecule	RegulonDB 14.5.1	57	219
-BetI	choline	-1	molecule	RegulonDB 14.5.1	70	220
-GlcC	glycolate	1	molecule	RegulonDB 14.5.1	80	223
-MalT	ATP	1	molecule	RegulonDB 14.5.1	17	224
-MalT	maltotriose	1	molecule	RegulonDB 14.5.1	84	224
-NikR	Ni2+	1	molecule	RegulonDB 14.5.1	54	227
-PdhR	pyruvate	-1	molecule	RegulonDB 14.5.1	93	229
-RstA	phosphorylation:RstA	1	phosphorylation	RegulonDB 14.5.1	132	230
-TreR	D-trehalose 6-phosphate	-1	molecule	RegulonDB 14.5.1	29	231
-Cbl	adenosine 5'-phosphosulfate	-1	molecule	RegulonDB 14.5.1	60	234
-Cbl	thiosulfate	-1	molecule	RegulonDB 14.5.1	99	234
-MarR	salicylate	-1	molecule	RegulonDB 14.5.1	96	237
-NhaR	Na+	1	molecule	RegulonDB 14.5.1	53	239
-IclR	glyoxylate	-1	molecule	RegulonDB 14.5.1	81	246
-IclR	pyruvate	1	molecule	RegulonDB 14.5.1	93	246
-sigma28	sigma:sigma28	1	sigma	SPEC section 4	139	247
+ZraR	phosphorylation:ZraR	1	phosphorylation	RegulonDB 14.5.1	116	181
+DnaA	ADP	-1	molecule	RegulonDB 14.5.1	12	182
+DnaA	ATP	1	molecule	RegulonDB 14.5.1	14	182
+ExuR	α-D-galacturonate	1	molecule	RegulonDB 14.5.1	85	183
+ExuR	α-D-glucuronate	-1	molecule	RegulonDB 14.5.1	86	183
+SoxR	redox-cycling compounds	1	molecule	PMID 11179804	80	185
+sigma38	sigma:sigma38	1	sigma	SPEC section 4	121	186
+BolA	phosphorylation:BolA	1	phosphorylation	RegulonDB 14.5.1	93	189
+CpxR	phosphorylation:CpxR	1	phosphorylation	RegulonDB 14.5.1	95	190
+EvgA	phosphorylation:EvgA	1	phosphorylation	RegulonDB 14.5.1	100	192
+IlvY	(S)-2-acetolactate	1	molecule	RegulonDB 14.5.1	3	194
+MurR	N-acetyl-D-glucosamine 6-phosphate	-1	molecule	RegulonDB 14.5.1	42	195
+MurR	N-acetyl-D-muramate 6-phosphate	-1	molecule	RegulonDB 14.5.1	43	195
+OxyR	hydrogen peroxide	1	molecule	PMID 9497290	68	196
+PuuR	putrescine	-1	molecule	RegulonDB 14.5.1	78	197
+RhaR	L-rhamnose	1	molecule	RegulonDB 14.5.1	38	198
+BaeR	phosphorylation:BaeR	1	phosphorylation	RegulonDB 14.5.1	91	203
+RhaS	L-rhamnose	1	molecule	RegulonDB 14.5.1	38	207
+sigma24	sigma:sigma24	1	sigma	SPEC section 4	118	209
+sigma32	sigma:sigma32	1	sigma	SPEC section 4	120	211
+Cra	β-D-fructofuranose 1-phosphate	1	molecule	RegulonDB 14.5.1	88	212
+CreB	phosphorylation:CreB	1	phosphorylation	RegulonDB 14.5.1	96	213
+NarP	phosphorylation:NarP	1	phosphorylation	RegulonDB 14.5.1	105	216
+PhoP	phosphorylation:PhoP	1	phosphorylation	RegulonDB 14.5.1	109	217
+TyrR	L-phenylalanine	1	molecule	RegulonDB 14.5.1	37	218
+ZntR	Zn2+	1	molecule	RegulonDB 14.5.1	49	219
+BetI	choline	-1	molecule	RegulonDB 14.5.1	57	220
+GlcC	glycolate	1	molecule	RegulonDB 14.5.1	66	223
+MalT	ATP	1	molecule	RegulonDB 14.5.1	14	224
+MalT	maltotriose	1	molecule	RegulonDB 14.5.1	70	224
+NikR	Ni2+	1	molecule	RegulonDB 14.5.1	47	227
+PdhR	pyruvate	-1	molecule	RegulonDB 14.5.1	79	229
+RstA	phosphorylation:RstA	1	phosphorylation	RegulonDB 14.5.1	112	230
+TreR	D-trehalose 6-phosphate	-1	molecule	RegulonDB 14.5.1	25	231
+Cbl	adenosine 5'-phosphosulfate	-1	molecule	RegulonDB 14.5.1	51	234
+MarR	salicylate	-1	molecule	RegulonDB 14.5.1	81	237
+NhaR	Na+	1	molecule	RegulonDB 14.5.1	46	239
+IclR	glyoxylate	-1	molecule	RegulonDB 14.5.1	67	246
+IclR	pyruvate	1	molecule	RegulonDB 14.5.1	79	246
+sigma28	sigma:sigma28	1	sigma	SPEC section 4	119	247

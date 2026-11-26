@@ -17,6 +17,13 @@ from torch.nn.functional import logsigmoid
 
 BETA = math.log(10.0)  # log of maximal concentration over threshold (SPEC section 5)
 TAU_G = 0.3  # tolerated mismatch per gene, natural-log units (SPEC section 6)
+LN2 = math.log(2.0)
+# Pilot switch (2026-11-25, not yet in SPEC.md): when True, regulator values are measured from
+# the reference state in which every promoter and every sensor is half on, so
+# regulators_forward returns a_hat = log(2 sigma(h)) + log(2 sigma(u)) (the second term only
+# for sensing nodes) and a zero bias means "threshold at the regulator's reference level".
+# Output values keep the constant BETA; it cancels against targets made with the same code.
+CENTERED = False
 
 
 @dataclass
@@ -100,7 +107,10 @@ def regulators_forward(p: dict, st: Structure, s: torch.Tensor, eta=None, zeta=N
         else:
             act_h = act_h.expand(-1, eta.shape[1], -1)
     # non-sensing nodes have no activity term: contribution 0, not log(1/2)
-    activity = torch.where(st.senses, logsigmoid(act_h), torch.zeros((), dtype=act_h.dtype, device=act_h.device))
+    # CENTERED: log(2 sigma(u)), which is 0 in the reference state; otherwise log sigma(u)
+    activity = torch.where(st.senses, logsigmoid(act_h) + (LN2 if CENTERED else 0.0),
+                           torch.zeros((), dtype=act_h.dtype, device=act_h.device))
+    top = LN2 if CENTERED else BETA  # constant of the transcription term
     x = None
     for start, stop in st.layers:
         h = p["b"][start:stop].expand(*activity.shape[:-1], stop - start)
@@ -108,7 +118,7 @@ def regulators_forward(p: dict, st: Structure, s: torch.Tensor, eta=None, zeta=N
             h = h + x @ W[start:stop, :start].T
         if eta is not None:
             h = h + eta[..., start:stop]
-        layer = BETA + logsigmoid(h) + activity[..., start:stop]
+        layer = top + logsigmoid(h) + activity[..., start:stop]
         x = layer if x is None else torch.cat([x, layer], dim=-1)
     return x
 

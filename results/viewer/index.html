@@ -1,0 +1,362 @@
+<title>E. coli unit-signal viewer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: an instrument panel. Signal list on the left, the network in the middle, a readout on the right. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #14181f; --muted: #5b6472; --rule: #dde1e7;
+  --node: #b9bfc9; --node-edge: #2a303a; --edge: #8a93a3;
+  --up: #1f6fd0; --down: #e2591f; --select: #14181f; --select-ink: #ffffff;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1016; --panel: #151a22; --ink: #e8ebf0; --muted: #98a2b3; --rule: #2a313d;
+    --node: #3a4250; --node-edge: #aab3c2; --edge: #566070;
+    --up: #5aa2ff; --down: #ff8a4d; --select: #e8ebf0; --select-ink: #0d1016; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1016; --panel: #151a22; --ink: #e8ebf0; --muted: #98a2b3; --rule: #2a313d;
+  --node: #3a4250; --node-edge: #aab3c2; --edge: #566070;
+  --up: #5aa2ff; --down: #ff8a4d; --select: #e8ebf0; --select-ink: #0d1016; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1500px; margin: 0 auto; padding-block: 20px 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 14px; }
+header h1 { font-size: 20px; font-weight: 600; margin: 0; text-wrap: balance; }
+header p { margin: 4px 0 0; color: var(--muted); max-width: 78ch; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.group { display: flex; align-items: center; gap: 6px; }
+.group > span { color: var(--muted); font-size: 12px; }
+button, select, input[type="search"] { font: inherit; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button[aria-pressed="true"] { background: var(--select); color: var(--select-ink); border-color: var(--select); }
+:focus-visible { outline: 2px solid var(--up); outline-offset: 1px; }
+.seg { display: flex; }
+.seg button { border-radius: 0; margin-left: -1px; font-family: var(--mono); }
+.seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 4px 4px 0; }
+.main { display: grid; grid-template-columns: 230px minmax(0, 1fr) 270px; gap: 14px; align-items: start; }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; min-width: 0; }
+.list { display: flex; flex-direction: column; max-height: 720px; }
+.list-head { padding: 10px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--rule); }
+.list-head input, .list-head select { width: 100%; box-sizing: border-box; }
+#signals { overflow-y: auto; margin: 0; padding: 4px; list-style: none; }
+#signals li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+#signals li:hover { background: var(--bg); }
+#signals li[aria-selected="true"] { background: var(--select); color: var(--select-ink); }
+#signals .nm { overflow-wrap: anywhere; }
+#signals .ct { font-family: var(--mono); font-size: 12px; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.stage { padding: 8px; }
+.scroll { overflow-x: auto; }
+canvas { display: block; width: 100%; min-width: 760px; height: auto; aspect-ratio: 1060 / 668; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 6px 2px; color: var(--muted); font-size: 12px; }
+.bar { width: 170px; height: 10px; border-radius: 2px; border: 1px solid var(--rule);
+  background: linear-gradient(to right, var(--down), var(--node) 50%, var(--up)); }
+.barwrap { display: flex; align-items: center; gap: 6px; font-family: var(--mono); }
+.key { display: inline-flex; align-items: center; gap: 5px; }
+.key i { display: inline-block; width: 9px; height: 9px; border: 1.4px solid var(--node-edge); background: var(--node); }
+.key i.c { border-radius: 50%; } .key i.d { transform: rotate(45deg) scale(0.85); } .key i.o { background: transparent; border-radius: 50%; }
+.readout { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.readout h2 { font-size: 16px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.readout .sub { color: var(--muted); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; }
+dt { color: var(--muted); } dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.readout h3 { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin: 0 0 4px; }
+table { border-collapse: collapse; width: 100%; }
+td { padding: 2px 0; } td:last-child { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+td .nm { overflow-wrap: anywhere; }
+.upv { color: var(--up); } .downv { color: var(--down); }
+#tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--muted); border-radius: 4px;
+  padding: 6px 9px; font-size: 12px; max-width: 280px; z-index: 5; box-shadow: 0 2px 10px rgb(0 0 0 / 0.18); }
+#tip b { font-weight: 600; } #tip .v { font-family: var(--mono); }
+.note { color: var(--muted); font-size: 12px; max-width: 90ch; }
+@media (max-width: 1100px) { .main { grid-template-columns: 220px minmax(0, 1fr); } .readout { grid-column: 1 / -1; } }
+@media (max-width: 720px) { .main { grid-template-columns: minmax(0, 1fr); } .list { max-height: 260px; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>E. coli regulatory network: response to one signal at a time</h1>
+    <p>Pick a signal. It is set to +1 or −1 (an e-fold more or less of the molecule) while all other signals stay at their reference level, and every regulator and output gene is colored by how its expression changes.</p>
+  </header>
+
+  <div class="controls">
+    <div class="group"><button id="prev" type="button" aria-label="Previous signal">◀</button><button id="next" type="button" aria-label="Next signal">▶</button><button id="play" type="button" aria-pressed="false">Play</button></div>
+    <div class="group"><span>Signal value</span><div class="seg"><button id="amp-plus" type="button" aria-pressed="true">+1</button><button id="amp-minus" type="button" aria-pressed="false">−1</button></div></div>
+    <div class="group"><label for="cap"><span style="color:var(--muted);font-size:12px">Full color at a change of</span></label>
+      <select id="cap"><option value="0.1">0.1 (10%)</option><option value="0.2">0.2 (22%)</option><option value="0.35" selected>0.35 (42%)</option><option value="0.69">0.69 (2-fold)</option><option value="2">2 (7-fold)</option></select></div>
+    <div class="group"><button id="edges" type="button" aria-pressed="true">Show wiring</button></div>
+  </div>
+
+  <div class="main">
+    <div class="panel list">
+      <div class="list-head">
+        <input id="search" type="search" placeholder="Search 123 signals" aria-label="Search signals">
+        <select id="sort" aria-label="Sort signals"><option value="moved">Most genes moved first</option><option value="name">By name</option><option value="kind">By kind, then name</option></select>
+      </div>
+      <ul id="signals" role="listbox" aria-label="Signals"></ul>
+    </div>
+
+    <div class="panel stage">
+      <div class="scroll"><canvas id="net" width="1060" height="668" aria-label="Network diagram: signals on the left, three tiers of regulators, output genes on the right"></canvas></div>
+      <div class="legend">
+        <span class="barwrap"><span id="lo">−0.35</span><span class="bar"></span><span id="hi">+0.35</span></span>
+        <span>change in log expression (down / up)</span>
+        <span class="key"><i></i>signal</span><span class="key"><i class="c"></i>TF with a sensor</span><span class="key"><i class="o"></i>TF without</span><span class="key"><i class="d"></i>sigma factor</span>
+      </div>
+    </div>
+
+    <div class="panel readout" aria-live="polite">
+      <div><h2 id="r-name">Loading…</h2><div class="sub" id="r-sub"></div></div>
+      <dl>
+        <dt>Sensed by</dt><dd id="r-sensors"></dd>
+        <dt>Output genes reached</dt><dd id="r-reached"></dd>
+        <dt>Changed by more than 0.1</dt><dd id="r-moved"></dd>
+        <dt>of which up / down</dt><dd id="r-updown"></dd>
+        <dt>Largest change</dt><dd id="r-max"></dd>
+      </dl>
+      <div><h3>Strongest responses</h3><table id="r-top"></table></div>
+    </div>
+  </div>
+
+  <p class="note">Model: weights are the RegulonDB signs (+1 activation, −1 repression). In the reference state every promoter is at half its maximum and every sensor is half active. Values are natural-log changes from that state, so +0.69 is a doubling, which is also the ceiling for an output gene; decreases have no floor. Output genes are grouped by the regulator of theirs that has the most targets. Arrow keys step through signals.</p>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+(async function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("net"), ctx = canvas.getContext("2d");
+  const W = 1060, H = 668;
+  let data;
+  try {
+    const records = await (await fetch("network.json")).json();
+    data = Object.fromEntries(records.map((r) => [r.t, r.t === "meta" ? r : r.d]));
+  } catch (err) {
+    $("r-name").textContent = "Could not load network.json";
+    $("r-sub").textContent = "The data file must sit next to this page.";
+    return;
+  }
+  const nodes = data.nodes, signals = data.signals, R = data.meta.n_reg, N = nodes.length, D = signals.length;
+  const block = data.meta.block;
+  // Wiring as typed arrays: edges (regulator, target, sign) and sensors (signal, node, sign).
+  const E = data.edges.length / 3, S = data.sensors.length / 3;
+  const sensorsOf = signals.map(() => []);
+  for (let k = 0; k < S; k++) sensorsOf[data.sensors[3 * k]].push([data.sensors[3 * k + 1], data.sensors[3 * k + 2]]);
+  // Dense response tables, one row of N values per signal, for +1 and -1.
+  const dense = (rows) => rows.map((row) => { const v = new Float32Array(N); for (let i = 0; i < row.length; i += 2) v[row[i]] = row[i + 1]; return v; });
+  const resp = { 1: dense(data.plus), "-1": dense(data.minus) };
+  const stat = (v) => { let reached = 0, moved = 0, up = 0, down = 0, max = 0;
+    for (let i = R; i < N; i++) { const a = Math.abs(v[i]); if (a > 0) reached++; if (a > 0.1) { moved++; v[i] > 0 ? up++ : down++; } if (a > max) max = a; }
+    return { reached, moved, up, down, max }; };
+  const stats = { 1: resp[1].map(stat), "-1": resp[-1].map(stat) };
+  // Reveal delay of each node, so a change spreads from the signal through the tiers to the outputs.
+  const maxLevel = Math.max(...nodes.slice(0, R).map((n) => n.level));
+  const delay = nodes.map((n, i) => (i < R ? 0.12 + 0.5 * (n.level / maxLevel) : 0.78));
+
+  const display = (s) => s.kind === "sigma" ? s.name.replace("sigma:sigma", "σ") + " signal"
+    : s.kind === "phosphorylation" ? s.name.replace("phosphorylation:", "") + " phosphorylation" : s.name;
+  const state = { signal: Math.max(0, signals.findIndex((s) => s.name === "cyclic-AMP")), amp: 1, cap: 0.35, wiring: true, t: 1, playing: false, order: [] };
+  let css = {}, base = null, timer = null, raf = null;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function readTheme() {
+    const cs = getComputedStyle(document.documentElement);
+    for (const k of ["bg", "panel", "ink", "muted", "rule", "node", "node-edge", "edge", "up", "down"]) css[k] = cs.getPropertyValue("--" + k).trim();
+    css.rgb = {}; for (const k of ["node", "up", "down", "panel"]) css.rgb[k] = hex(css[k]);
+    base = null;
+  }
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  // Color of a node for a change v: the neutral node color blended toward up or down.
+  function shade(v, reveal) {
+    const t = Math.pow(Math.min(1, Math.abs(v) / state.cap), 0.7) * reveal;
+    const a = css.rgb.node, b = v >= 0 ? css.rgb.up : css.rgb.down;
+    return `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * t)).join(",")})`;
+  }
+  const radius = (n) => 2.2 + 0.42 * Math.sqrt(n.targets);
+  function path(x0, y0, x1, y1, c) {  // edges inside one column bow to the right
+    c.moveTo(x0, y0);
+    if (x0 === x1) c.quadraticCurveTo(x0 + 5 * Math.sqrt(Math.abs(y1 - y0)), (y0 + y1) / 2, x1, y1); else c.lineTo(x1, y1);
+  }
+  function drawBase() {  // everything that does not depend on the selected signal
+    base = document.createElement("canvas"); base.width = canvas.width; base.height = canvas.height;
+    const c = base.getContext("2d"); c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    c.fillStyle = css.panel; c.fillRect(0, 0, W, H);
+    if (state.wiring) {
+      c.strokeStyle = css.edge; c.lineWidth = 0.5;
+      c.globalAlpha = 0.07; c.beginPath();
+      for (let k = 0; k < E; k++) { const a = nodes[data.edges[3 * k]], b = nodes[data.edges[3 * k + 1]]; if (data.edges[3 * k + 1] >= R) path(a.x, a.y, b.x, b.y, c); }
+      c.stroke();
+      c.globalAlpha = 0.3; c.beginPath();
+      for (let k = 0; k < E; k++) { const a = nodes[data.edges[3 * k]], b = nodes[data.edges[3 * k + 1]]; if (data.edges[3 * k + 1] < R) path(a.x, a.y, b.x, b.y, c); }
+      for (let k = 0; k < S; k++) { const a = signals[data.sensors[3 * k]], b = nodes[data.sensors[3 * k + 1]]; path(a.x, a.y, b.x, b.y, c); }
+      c.stroke(); c.globalAlpha = 1;
+    }
+    c.fillStyle = css.muted; c.font = "500 11px " + getComputedStyle(document.body).fontFamily; c.textAlign = "center";
+    const tiers = [0, 1, 2].map((t) => nodes.slice(0, R).filter((n) => n.tier === t).length);
+    c.fillText(`${D} signals`, signals[0].x, 14);
+    ["top tier", "middle tier", "bottom tier"].forEach((name, t) => c.fillText(`${name} (${tiers[t]})`, data.meta.tier_x[t], 14));
+    c.fillText(`${N - R} output genes`, block.x + block.cols * block.cell / 2, 14);
+    c.font = "10px " + getComputedStyle(document.body).fontFamily;
+    ["no regulator upstream", "regulated, regulate regulators", "regulate only outputs"].forEach((name, t) => c.fillText(name, data.meta.tier_x[t], 26));
+    // names of the large output groups, to the right of the block
+    c.textAlign = "left"; c.strokeStyle = css.muted; c.lineWidth = 1;
+    const xr = block.x + block.cols * block.cell + 5;
+    for (const g of data.groups) if (g.n >= 40) {
+      c.beginPath(); c.moveTo(xr, g.y0 - 3); c.lineTo(xr, g.y1 + 3); c.stroke();
+      c.fillText(g.name.replace("sigma", "σ"), xr + 5, (g.y0 + g.y1) / 2 + 3);
+    }
+  }
+  function draw() {
+    if (!base) drawBase();
+    const v = resp[state.amp][state.signal], t = state.t;
+    const reveal = (i) => Math.min(1, Math.max(0, (t * 1.1 - delay[i]) / 0.22));
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(base, 0, 0);
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    // active wiring: an edge is lit when its source changed; blue pushes the target up, orange down
+    const sig = signals[state.signal], rs = Math.min(1, t * 8);
+    for (const [pass, lw, amax] of [[0, 0.6, 0.55], [1, 1.1, 0.9]]) {  // output edges first, then regulator edges on top
+      for (const sign of [1, -1]) {
+        ctx.strokeStyle = sign > 0 ? css.up : css.down; ctx.lineWidth = lw;
+        const buckets = [[], [], []];  // three opacity levels keep the number of stroke calls small
+        for (let k = 0; k < E; k++) {
+          const j = data.edges[3 * k], i = data.edges[3 * k + 1];
+          if ((i < R ? 1 : 0) !== pass) continue;
+          const push = data.edges[3 * k + 2] * v[j];
+          if (push * sign <= 0.004) continue;
+          const s = Math.min(1, Math.abs(push) / state.cap) * reveal(j);
+          if (s > 0.02) buckets[s > 0.66 ? 2 : s > 0.25 ? 1 : 0].push(k);
+        }
+        buckets.forEach((ks, b) => { if (!ks.length) return; ctx.globalAlpha = amax * [0.22, 0.5, 1][b]; ctx.beginPath();
+          for (const k of ks) { const a = nodes[data.edges[3 * k]], c2 = nodes[data.edges[3 * k + 1]]; path(a.x, a.y, c2.x, c2.y, ctx); } ctx.stroke(); });
+      }
+    }
+    ctx.globalAlpha = rs; ctx.lineWidth = 1.4;
+    for (const [i, sign] of sensorsOf[state.signal]) { ctx.strokeStyle = sign * state.amp > 0 ? css.up : css.down; ctx.beginPath(); path(sig.x, sig.y, nodes[i].x, nodes[i].y, ctx); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    // output genes: squares in the block
+    const h = block.cell - 1.6;
+    for (let i = R; i < N; i++) { ctx.fillStyle = shade(v[i], reveal(i)); ctx.fillRect(nodes[i].x - h / 2, nodes[i].y - h / 2, h, h); }
+    // signals: small squares; the selected one is filled with its direction
+    for (let k = 0; k < D; k++) { const s = signals[k], on = k === state.signal;
+      ctx.fillStyle = on ? (state.amp > 0 ? css.up : css.down) : css.node; const q = on ? 9 : 3.6; ctx.fillRect(s.x - q / 2, s.y - q / 2, q, q); }
+    ctx.fillStyle = css.ink; ctx.font = "600 11px " + getComputedStyle(document.body).fontFamily; ctx.textAlign = "left";
+    ctx.fillText(display(sig).slice(0, 26) + (state.amp > 0 ? "  +1" : "  −1"), sig.x + 9, sig.y - 7);
+    // regulators: circles (diamonds for sigma factors); open if they have no sensor and did not change
+    ctx.lineWidth = 0.9;
+    for (let i = R - 1; i >= 0; i--) { const n = nodes[i], r = radius(n), changed = Math.abs(v[i]) > 0.004;
+      ctx.beginPath();
+      if (n.kind === "sigma") { ctx.moveTo(n.x, n.y - r * 1.3); ctx.lineTo(n.x + r * 1.3, n.y); ctx.lineTo(n.x, n.y + r * 1.3); ctx.lineTo(n.x - r * 1.3, n.y); ctx.closePath(); }
+      else ctx.arc(n.x, n.y, r, 0, 6.2832);
+      ctx.fillStyle = changed ? shade(v[i], reveal(i)) : (n.senses ? css.node : css.panel); ctx.fill();
+      ctx.strokeStyle = css["node-edge"]; ctx.globalAlpha = changed ? 1 : 0.45; ctx.stroke(); ctx.globalAlpha = 1; }
+    // names of the regulators that changed most
+    const top = []; for (let i = 0; i < R; i++) if (Math.abs(v[i]) > 0.05 && nodes[i].targets >= 12) top.push(i);
+    top.sort((a, b) => nodes[b].targets - nodes[a].targets);
+    ctx.font = "10px " + getComputedStyle(document.body).fontFamily; ctx.textAlign = "right";
+    for (const i of top.slice(0, 12)) { if (reveal(i) < 0.5) continue; const n = nodes[i], label = n.name.replace("sigma", "σ");
+      const w = ctx.measureText(label).width; ctx.fillStyle = css.panel; ctx.globalAlpha = 0.8; ctx.fillRect(n.x - radius(n) - w - 6, n.y - 6, w + 3, 12);
+      ctx.globalAlpha = 1; ctx.fillStyle = css.ink; ctx.fillText(label, n.x - radius(n) - 4, n.y + 3.5); }
+  }
+  function animate() {
+    cancelAnimationFrame(raf);
+    if (reduced) { state.t = 1; draw(); return; }
+    const start = performance.now();
+    const step = (now) => { state.t = Math.min(1, (now - start) / 1300); draw(); if (state.t < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+  }
+  const fmt = (x) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(2);
+  const pct = (x) => { const f = Math.exp(x); return f >= 2 || f <= 0.5 ? (f >= 1 ? f.toFixed(1) + "×" : "÷" + (1 / f).toFixed(1)) : (f >= 1 ? "+" : "−") + Math.abs((f - 1) * 100).toFixed(0) + "%"; };
+  function readout() {
+    const s = signals[state.signal], st = stats[state.amp][state.signal], v = resp[state.amp][state.signal];
+    $("r-name").textContent = display(s) + (state.amp > 0 ? " at +1" : " at −1");
+    const members = s.members.split("|");
+    $("r-sub").textContent = members.length > 1 ? "Stands for " + members.map((m) => m.slice(1) + (m[0] === "-" ? " (opposite sign)" : "")).join(", ") : s.kind;
+    $("r-sensors").textContent = sensorsOf[state.signal].map(([i, sign]) => nodes[i].name.replace("sigma", "σ") + (sign > 0 ? " (+)" : " (−)")).join(", ");
+    $("r-reached").textContent = st.reached; $("r-moved").textContent = st.moved; $("r-updown").textContent = st.up + " / " + st.down;
+    $("r-max").textContent = st.max.toFixed(2);
+    const idx = []; for (let i = R; i < N; i++) if (v[i] !== 0) idx.push(i);
+    idx.sort((a, b) => Math.abs(v[b]) - Math.abs(v[a]));
+    const tb = $("r-top"); tb.textContent = "";
+    for (const i of idx.slice(0, 10)) { const tr = tb.insertRow(), a = tr.insertCell(), b = tr.insertCell();
+      const nm = document.createElement("span"); nm.className = "nm"; const g = nodes[i].genes.split("|");
+      nm.textContent = g.slice(0, 3).join(", ") + (g.length > 3 ? ` +${g.length - 3}` : ""); a.append(nm);
+      b.textContent = `${fmt(v[i])}  (${pct(v[i])})`; b.className = v[i] > 0 ? "upv" : "downv"; }
+    if (!idx.length) tb.insertRow().insertCell().textContent = "No output gene responds.";
+  }
+  function buildList() {
+    const q = $("search").value.trim().toLowerCase(), sort = $("sort").value;
+    let order = signals.map((_, k) => k).filter((k) => !q || display(signals[k]).toLowerCase().includes(q) || signals[k].members.toLowerCase().includes(q));
+    const byName = (a, b) => display(signals[a]).localeCompare(display(signals[b]), undefined, { sensitivity: "base" });
+    if (sort === "moved") order.sort((a, b) => stats[state.amp][b].moved - stats[state.amp][a].moved || byName(a, b));
+    else if (sort === "kind") order.sort((a, b) => signals[a].kind.localeCompare(signals[b].kind) || byName(a, b));
+    else order.sort(byName);
+    state.order = order;
+    const ul = $("signals"); ul.textContent = "";
+    for (const k of order) { const li = document.createElement("li"); li.setAttribute("role", "option"); li.dataset.k = k;
+      li.setAttribute("aria-selected", k === state.signal);
+      const a = document.createElement("span"); a.className = "nm"; a.textContent = display(signals[k]);
+      const b = document.createElement("span"); b.className = "ct"; b.textContent = stats[state.amp][k].moved; b.title = "output genes changed by more than 0.1";
+      li.append(a, b); ul.append(li); }
+  }
+  function select(k, scroll) {
+    state.signal = k;
+    for (const li of $("signals").children) { const on = +li.dataset.k === k; li.setAttribute("aria-selected", on); if (on && scroll) li.scrollIntoView({ block: "nearest" }); }
+    readout(); animate();
+  }
+  function stepBy(d) { const o = state.order.length ? state.order : signals.map((_, k) => k); const at = o.indexOf(state.signal); select(o[((at < 0 ? 0 : at + d) + o.length) % o.length], true); }
+  function setPlaying(on) { state.playing = on; $("play").setAttribute("aria-pressed", on); $("play").textContent = on ? "Pause" : "Play"; clearInterval(timer); if (on) timer = setInterval(() => stepBy(1), 2600); }
+  function setAmp(a) { state.amp = a; $("amp-plus").setAttribute("aria-pressed", a > 0); $("amp-minus").setAttribute("aria-pressed", a < 0); buildList(); readout(); animate(); }
+
+  $("signals").addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) { setPlaying(false); select(+li.dataset.k, false); } });
+  $("search").addEventListener("input", buildList); $("sort").addEventListener("change", buildList);
+  $("prev").addEventListener("click", () => { setPlaying(false); stepBy(-1); }); $("next").addEventListener("click", () => { setPlaying(false); stepBy(1); });
+  $("play").addEventListener("click", () => setPlaying(!state.playing));
+  $("amp-plus").addEventListener("click", () => setAmp(1)); $("amp-minus").addEventListener("click", () => setAmp(-1));
+  $("cap").addEventListener("change", (e) => { state.cap = +e.target.value; $("lo").textContent = "−" + state.cap; $("hi").textContent = "+" + state.cap; draw(); });
+  $("edges").addEventListener("click", () => { state.wiring = !state.wiring; $("edges").setAttribute("aria-pressed", state.wiring); base = null; draw(); });
+  document.addEventListener("keydown", (e) => { if (e.target.matches("input, select")) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); setPlaying(false); stepBy(1); }
+    if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); setPlaying(false); stepBy(-1); } });
+
+  // Hover: nearest node or signal under the pointer.
+  function hit(e) {
+    const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+    let best = null, bd = 64;
+    for (let i = 0; i < N; i++) { const dx = nodes[i].x - x, dy = nodes[i].y - y, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = { node: i }; } }
+    for (let k = 0; k < D; k++) { const dx = signals[k].x - x, dy = signals[k].y - y, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = { signal: k }; } }
+    return best;
+  }
+  canvas.addEventListener("mousemove", (e) => {
+    const h = hit(e), tip = $("tip"); if (!h) { tip.hidden = true; canvas.style.cursor = ""; return; }
+    tip.textContent = ""; const b = document.createElement("b"), rest = document.createElement("div");
+    if (h.signal !== undefined) { b.textContent = display(signals[h.signal]); rest.textContent = "Signal. Click to select."; canvas.style.cursor = "pointer"; }
+    else { const n = nodes[h.node], v = resp[state.amp][state.signal][h.node]; canvas.style.cursor = "";
+      const g = n.genes.split("|"); b.textContent = n.kind === "output" ? g.slice(0, 6).join(", ") + (g.length > 6 ? ` +${g.length - 6}` : "") : n.name.replace("sigma", "σ");
+      const what = n.kind === "output" ? "Output gene" + (g.length > 1 ? "s (one node)" : "") : (n.kind === "sigma" ? "Sigma factor" : "TF") + `, ${n.targets} targets` + (n.senses ? ", has a sensor" : "");
+      const val = document.createElement("div"); val.className = "v"; val.textContent = v === 0 ? "no change" : `change ${fmt(v)}  (${pct(v)})`; rest.append(what, val); }
+    tip.append(b, rest); tip.hidden = false;
+    const tw = tip.offsetWidth; tip.style.left = Math.min(e.clientX + 14, innerWidth - tw - 8) + "px"; tip.style.top = e.clientY + 14 + "px";
+  });
+  canvas.addEventListener("mouseleave", () => { $("tip").hidden = true; });
+  canvas.addEventListener("click", (e) => { const h = hit(e); if (h && h.signal !== undefined) { setPlaying(false); select(h.signal, true); } });
+
+  function resize() { const dpr = Math.min(2.5, devicePixelRatio || 1), w = Math.max(760, canvas.clientWidth);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(w * dpr * H / W); base = null; draw(); }
+  const retheme = () => { readTheme(); draw(); };
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  addEventListener("resize", resize);
+
+  readTheme(); buildList(); readout(); resize();
+  const li = [...$("signals").children].find((el) => +el.dataset.k === state.signal); if (li) li.scrollIntoView({ block: "nearest" });
+  animate();
+})();
+</script>

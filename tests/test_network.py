@@ -127,8 +127,8 @@ def test_sensor_map(built, tmp_path):
     nw.save_network(built, tmp_path)
     net = nw.load_network(tmp_path)
     s = net["sensor_sign"]
-    assert s.shape == (len(net["nodes"]), 143)
-    assert (s != 0).sum() == len(net["sensors"]) == 161
+    assert s.shape == (len(net["nodes"]), 123)  # 143 curated - 2 dead - 18 merged away
+    assert (s != 0).sum() == len(net["sensors"]) == 141
     kinds = net["nodes"]["kind"].to_numpy()
     assert (s[kinds == "output"] == 0).all()  # only regulators sense
     assert ((s[kinds == "sigma"] == 1).sum(axis=1) == 1).all()
@@ -174,3 +174,24 @@ def test_committed_network_is_current(built, tmp_path):
     nw.save_network(built, tmp_path)
     for name in [f"{n}.tsv" for n in nw.TABLES.values()] + ["network.json"]:
         assert (tmp_path / name).read_text() == (ROOT / "data" / "processed" / name).read_text(), name
+
+
+def test_prune_signals(built):
+    """Dead signals are removed and signals acting identically are merged (SPEC section 4)."""
+    signals, sensors, meta = built["signals"], built["sensors"], built["meta"]
+    assert meta["n_signals_curated"] == 143 and meta["n_signals_dead_removed"] == 2
+    assert meta["n_signals_merged_away"] == 18 and len(signals) == 123
+    # the sensors of the dead signals have no targets, so they no longer sense
+    assert not {"YebK", "AlaS"} & set(sensors["node"])
+    # a merged group keeps one representative and records every member with its relative sign
+    members = signals.set_index("name")["members"]
+    assert members["L-arabinose"] == "-D-fucose|+L-arabinose"
+    assert "D-fucose" not in set(signals["name"])
+    assert sum(len(m.split("|")) for m in members) == 141  # every live curated signal appears once
+    # no two remaining signals act on the same nodes with the same or opposite signs
+    cols = set()
+    for _, g in sensors.groupby("signal"):
+        g = g.sort_values("node")
+        key = (tuple(g["node"]), tuple(g["sign"] * g["sign"].iloc[0]))
+        assert key not in cols
+        cols.add(key)

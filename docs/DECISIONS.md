@@ -70,3 +70,4 @@ One line per decision: date, decision (and reason where useful). Entries are nev
 | 2026-11-23 | Roles: Robert D1 and all figures (and D4 by default), Sam D2 (fastest computer), Mateja D3 (Robert) |
 | 2026-11-23 | Shared OneDrive folder layout and reduced D2 snapshots written into the spec as proposals, awaiting Robert's confirmation |
 | 2026-11-24 | Shared OneDrive folder layout and reduced D2 snapshots confirmed; run logger and run script written (Robert) |
+| 2026-11-25 | Signals pruned when the network is built: 2 dead signals removed (their sensors YebK and AlaS regulate nothing), 18 merged away because they act on the same single TF as another signal; 123 signals remain. The unit-signal responses showed 143 signals spanning fewer independent directions (Robert) |

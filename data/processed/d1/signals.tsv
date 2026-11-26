@@ -1,22 +1,22 @@
-index	name	kind
-0	2-C-methyl-D-erythritol-2,4-cyclodiphosphate	molecule
-1	Fe2+	molecule
-2	L-arginine	molecule
-3	L-leucine	molecule
-4	cyclic-AMP	molecule
-5	glutarate	molecule
-6	nitric oxide	molecule
-7	oxygen	molecule
-8	ppGpp	molecule
-9	β-D-fructofuranose 1-phosphate	molecule
-10	phosphorylation:ArcA	phosphorylation
-11	phosphorylation:CpxR	phosphorylation
-12	phosphorylation:NarL	phosphorylation
-13	phosphorylation:OmpR	phosphorylation
-14	phosphorylation:PhoP	phosphorylation
-15	sigma:sigma19	sigma
-16	sigma:sigma24	sigma
-17	sigma:sigma28	sigma
-18	sigma:sigma32	sigma
-19	sigma:sigma38	sigma
-20	sigma:sigma54	sigma
+index	name	kind	members
+0	2-C-methyl-D-erythritol-2,4-cyclodiphosphate	molecule	+2-C-methyl-D-erythritol-2,4-cyclodiphosphate
+1	Fe2+	molecule	+Fe2+
+2	L-arginine	molecule	+L-arginine
+3	L-leucine	molecule	+L-leucine
+4	cyclic-AMP	molecule	+cyclic-AMP
+5	glutarate	molecule	+glutarate
+6	nitric oxide	molecule	+nitric oxide
+7	oxygen	molecule	+oxygen
+8	ppGpp	molecule	+ppGpp
+9	β-D-fructofuranose 1-phosphate	molecule	+β-D-fructofuranose 1-phosphate
+10	phosphorylation:ArcA	phosphorylation	+phosphorylation:ArcA
+11	phosphorylation:CpxR	phosphorylation	+phosphorylation:CpxR
+12	phosphorylation:NarL	phosphorylation	+phosphorylation:NarL
+13	phosphorylation:OmpR	phosphorylation	+phosphorylation:OmpR
+14	phosphorylation:PhoP	phosphorylation	+phosphorylation:PhoP
+15	sigma:sigma19	sigma	+sigma:sigma19
+16	sigma:sigma24	sigma	+sigma:sigma24
+17	sigma:sigma28	sigma	+sigma:sigma28
+18	sigma:sigma32	sigma	+sigma:sigma32
+19	sigma:sigma38	sigma	+sigma:sigma38
+20	sigma:sigma54	sigma	+sigma:sigma54

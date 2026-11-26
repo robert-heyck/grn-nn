@@ -16,7 +16,8 @@ sign matrix `sign` (N, N) and sensor matrix `sensor_sign` (N, d).
 - `removed_edges.tsv`: edges removed to make the network feedforward, with `reason`
   (self-loop or cycle).
 - `signals.tsv`: `index` (component of the signal vector), `name`, `kind` (molecule,
-  phosphorylation, sigma).
+  phosphorylation, sigma), `members` (the curated signals merged into this one, joined by
+  `|`, each with its sign relative to the named one, e.g. `-D-fucose|+L-arabinose`).
 - `sensors.tsv`: which signal acts on which node: `node`, `signal`, `sign` (+1/-1),
   `kind`, `source`, `signal_index`, `node_index`.
 - `network.json`: release, seed and summary counts.
