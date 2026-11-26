@@ -1,0 +1,92 @@
+sparse|c0.0|a1.0|noise0 (tau^2 1.5, 4000 steps)
+  step     0 logF  -105.012
+  step   500 logF   -32.260
+  step  1000 logF   -31.629
+  step  1500 logF   -31.483
+  step  2000 logF   -30.875
+  step  2500 logF   -31.026
+  step  3000 logF   -30.957
+  step  3500 logF   -30.901
+  step  4000 logF   -30.836
+  done in 320 s
+dense|c0.0|a1.0|noise0 (tau^2 1.5, 4000 steps)
+  step     0 logF  -172.091
+  step   500 logF   -34.000
+  step  1000 logF   -32.360
+  step  1500 logF   -31.806
+  step  2000 logF   -31.863
+  step  2500 logF   -31.540
+  step  3000 logF   -31.251
+  step  3500 logF   -31.242
+  step  4000 logF   -31.286
+  done in 351 s
+sparse|c0.7|a1.0|noise0 (tau^2 1.5, 4000 steps)
+  step     0 logF  -105.014
+  step   500 logF   -32.070
+  step  1000 logF   -32.274
+  step  1500 logF   -31.369
+  step  2000 logF   -31.106
+  step  2500 logF   -31.427
+  step  3000 logF   -30.685
+  step  3500 logF   -30.915
+  step  4000 logF   -31.153
+  done in 251 s
+dense|c0.7|a1.0|noise0 (tau^2 1.5, 4000 steps)
+  step     0 logF  -172.150
+  step   500 logF   -25.132
+  step  1000 logF   -24.402
+  step  1500 logF   -23.317
+  step  2000 logF   -23.685
+  step  2500 logF   -23.905
+  step  3000 logF   -22.750
+  step  3500 logF   -22.956
+  step  4000 logF   -23.072
+  done in 123 s
+sparse|c0.0|a1.0|noise1 (tau^2 1.5, 4000 steps)
+  step     0 logF  -106.269 ess 0.988 noise: sensors median 0.100 max 0.10 promoters median 0.100 max 0.10 outputs median 0.100
+  step   500 logF   -21.391 ess 0.004 noise: sensors median 0.035 max 3.06 promoters median 0.030 max 1.35 outputs median 0.008
+  step  1000 logF   -20.806 ess 0.004 noise: sensors median 0.022 max 2.39 promoters median 0.019 max 0.58 outputs median 0.005
+  step  1500 logF   -20.714 ess 0.004 noise: sensors median 0.016 max 2.04 promoters median 0.014 max 1.01 outputs median 0.003
+  step  2000 logF   -20.362 ess 0.004 noise: sensors median 0.013 max 1.70 promoters median 0.011 max 0.80 outputs median 0.003
+  step  2500 logF   -20.363 ess 0.004 noise: sensors median 0.011 max 1.63 promoters median 0.010 max 0.82 outputs median 0.002
+  step  3000 logF   -20.236 ess 0.004 noise: sensors median 0.011 max 1.65 promoters median 0.009 max 0.78 outputs median 0.002
+  step  3500 logF   -20.169 ess 0.004 noise: sensors median 0.009 max 1.58 promoters median 0.009 max 0.72 outputs median 0.002
+  step  4000 logF   -20.268 ess 0.004 noise: sensors median 0.009 max 1.51 promoters median 0.009 max 0.66 outputs median 0.002
+  noise off -31.42  averages only -31.73  2048 draws -19.57 (ess 0.0005)
+  done in 453 s
+dense|c0.0|a1.0|noise1 (tau^2 1.5, 4000 steps)
+  step     0 logF  -173.016 ess 0.010 noise: sensors median 0.100 max 0.10 promoters median 0.100 max 0.10 outputs median 0.100
+  step   500 logF   -23.311 ess 0.004 noise: sensors median 0.061 max 3.00 promoters median 0.031 max 2.99 outputs median 0.008
+  step  1000 logF   -21.191 ess 0.004 noise: sensors median 0.046 max 3.99 promoters median 0.022 max 2.34 outputs median 0.004
+  step  1500 logF   -20.570 ess 0.004 noise: sensors median 0.038 max 4.73 promoters median 0.016 max 2.18 outputs median 0.003
+  step  2000 logF   -20.383 ess 0.004 noise: sensors median 0.034 max 3.88 promoters median 0.014 max 1.64 outputs median 0.003
+  step  2500 logF   -20.162 ess 0.004 noise: sensors median 0.033 max 4.64 promoters median 0.012 max 1.74 outputs median 0.002
+  step  3000 logF   -20.017 ess 0.004 noise: sensors median 0.030 max 4.51 promoters median 0.012 max 1.74 outputs median 0.002
+  step  3500 logF   -19.968 ess 0.004 noise: sensors median 0.028 max 4.11 promoters median 0.011 max 1.76 outputs median 0.002
+  step  4000 logF   -19.920 ess 0.004 noise: sensors median 0.027 max 4.22 promoters median 0.011 max 1.79 outputs median 0.002
+  noise off -31.66  averages only -33.14  2048 draws -19.43 (ess 0.0005)
+  done in 397 s
+sparse|c0.7|a1.0|noise1 (tau^2 1.5, 4000 steps)
+  step     0 logF  -106.274 ess 0.978 noise: sensors median 0.100 max 0.10 promoters median 0.100 max 0.10 outputs median 0.100
+  step   500 logF   -21.202 ess 0.004 noise: sensors median 0.036 max 2.19 promoters median 0.029 max 2.26 outputs median 0.008
+  step  1000 logF   -20.784 ess 0.004 noise: sensors median 0.024 max 2.26 promoters median 0.017 max 2.14 outputs median 0.005
+  step  1500 logF   -20.794 ess 0.004 noise: sensors median 0.017 max 2.01 promoters median 0.014 max 2.22 outputs median 0.003
+  step  2000 logF   -20.467 ess 0.004 noise: sensors median 0.014 max 2.04 promoters median 0.011 max 2.05 outputs median 0.003
+  step  2500 logF   -20.165 ess 0.004 noise: sensors median 0.012 max 2.27 promoters median 0.009 max 1.72 outputs median 0.002
+  step  3000 logF   -20.126 ess 0.004 noise: sensors median 0.011 max 2.20 promoters median 0.009 max 1.72 outputs median 0.002
+  step  3500 logF   -20.145 ess 0.004 noise: sensors median 0.011 max 2.18 promoters median 0.008 max 1.41 outputs median 0.002
+  step  4000 logF   -20.109 ess 0.004 noise: sensors median 0.011 max 2.15 promoters median 0.008 max 1.50 outputs median 0.002
+  noise off -33.67  averages only -34.16  2048 draws -19.43 (ess 0.0005)
+  done in 401 s
+dense|c0.7|a1.0|noise1 (tau^2 1.5, 4000 steps)
+  step     0 logF  -173.084 ess 0.015 noise: sensors median 0.100 max 0.10 promoters median 0.100 max 0.10 outputs median 0.100
+  step   500 logF   -17.693 ess 0.004 noise: sensors median 0.067 max 2.55 promoters median 0.031 max 1.97 outputs median 0.008
+  step  1000 logF   -15.848 ess 0.004 noise: sensors median 0.053 max 3.50 promoters median 0.019 max 1.73 outputs median 0.004
+  step  1500 logF   -15.441 ess 0.004 noise: sensors median 0.049 max 2.39 promoters median 0.016 max 2.22 outputs median 0.003
+  step  2000 logF   -15.178 ess 0.004 noise: sensors median 0.039 max 2.84 promoters median 0.013 max 1.87 outputs median 0.003
+  step  2500 logF   -15.112 ess 0.004 noise: sensors median 0.035 max 4.08 promoters median 0.011 max 1.36 outputs median 0.002
+  step  3000 logF   -14.773 ess 0.004 noise: sensors median 0.036 max 3.53 promoters median 0.011 max 1.50 outputs median 0.002
+  step  3500 logF   -14.613 ess 0.004 noise: sensors median 0.032 max 3.30 promoters median 0.010 max 1.37 outputs median 0.002
+  step  4000 logF   -14.641 ess 0.004 noise: sensors median 0.032 max 3.66 promoters median 0.010 max 1.38 outputs median 0.002
+  noise off -23.34  averages only -25.01  2048 draws -14.42 (ess 0.0006)
+  done in 399 s
