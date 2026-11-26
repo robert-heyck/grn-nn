@@ -2,6 +2,8 @@
 
 Nov 20, 2026 · @Robert
 
+> **2026-11-26.** A proposed replacement, `docs/SPEC_v2.md` (teacher design, piloted in `docs/PILOT_LOG.md`), awaits Robert's review. This version stays in force and is kept until he confirms the new one.
+
 ## 1. Overview
 
 **What we are doing.** We take the transcriptional regulatory network of *E. coli* from RegulonDB, treat it as a sparse feedforward neural network, and train it on synthetic environments in two ways: gradient descent (the machine-learning way, all parameters updated at once) and a strong-selection weak-mutation (SSWM) evolutionary process (one mutation fixed at a time).

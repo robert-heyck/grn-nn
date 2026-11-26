@@ -2,6 +2,8 @@
 
 Read this file at the start of every session. The full project specification is
 `docs/SPEC.md`; the running record of decisions is `docs/DECISIONS.md`.
+A proposed replacement of the specification, `docs/SPEC_v2.md` (teacher design, piloted in
+`docs/PILOT_LOG.md`), awaits Robert's review; `docs/SPEC.md` stays in force until he confirms it.
 How the initial network was built is in `docs/CURATION.md`; load it with
 `grnnn.network.load_network("data/processed")` (formats: `data/processed/README.md`).
 
