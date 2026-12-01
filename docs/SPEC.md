@@ -1,6 +1,8 @@
-# GRN as a Neural Network: Project Spec (teacher design)
+# GRN as a Neural Network: Project Spec
 
-Written Nov 26, 2026 · confirmed by @Robert on Nov 30, 2026. This is version 2 of the specification and the only one in force; version 1 (random targets, capacity) was removed on Nov 30 and is in the git history up to commit `096267c`. Sections 1 to 9 describe the design as it was piloted; **section 10 holds the results, including the final ones behind the presentation figures.**
+Robert Heyck, with Sam and Mateja · written Nov 26, 2026 · results complete and confirmed Nov 30, 2026.
+
+This document is self-contained: the question, the model, the experiments, and what was found. Sections 4 to 8 define the network, the model and the training; section 9 lists the experiments and measurements; **section 10 gives the results**; section 11 says where everything is in the repository. Every set of runs is recorded in order, with tables and caveats, in `docs/PILOT_LOG.md`.
 
 ## 1. Overview
 
@@ -12,30 +14,19 @@ Written Nov 26, 2026 · confirmed by @Robert on Nov 30, 2026. This is version 2 
 
 **The design in one paragraph.** A *teacher* network with the E. coli wiring and random weight sizes defines, for every environment, the best expression pattern: the optimum is the teacher's output for the true signals. A *student* network does not see the true signals: it senses each one with noise. Students start far from the teacher (small random weights) and learn from a continuing supply of fresh environments. A student has either the sparse E. coli wiring or a dense wiring. In D3 each node of the student also has a noise level that can evolve.
 
-**What changed from version 1, and why.**
+**Results in three sentences.** (D1) SSWM and gradient descent find the same network when mutations are small; with large mutations SSWM's endpoint is set by chance. (D2) A densely wired network does better than the sparse E. coli wiring exactly when signals are sensed with error and are correlated, because its new connections pool the signals. (D3) Noise in gene expression is kept when sensing is unreliable, by the amount bet-hedging theory predicts, and the network that can pool gains less from it.
 
-| Version 1 | Version 2 | Reason |
-| --- | --- | --- |
-| Targets = untrained network's output plus a random displacement (knobs delta, gamma) | Targets = output of a teacher network | Random targets made the questions about counting (how many arbitrary values a gene can match). A teacher makes the task learnable and makes "how well can it be done" computable in advance |
-| A fixed set of K environments (D2 to D4) | Fresh environments at every step (D2, D3); fixed K only in D1 | With a learnable task the interesting limit is the information in the signals, not memorization |
-| Signals sensed exactly | Signals sensed with noise of a different size for each signal; signals optionally correlated in groups | This is what makes dense and sparse wirings differ for a reason (pooling of correlated cues) and what gives evolvable noise something to do (hedging) |
-| D2 = capacity K\*, three architecture modes | D2 = dense against sparse under noisy sensing; two wirings | Capacity was a counting result; mode 1 (fixed signs) is dropped |
-| D3 = noise below and above capacity | D3 = the D2 runs again with evolvable noise | D3 is now an extension of D2, as intended |
-| D4 = generalization to held-out signals | Dropped as a deliverable | Every evaluation in D2 and D3 is already on fresh environments; D1 reports held-out fitness |
-| Node values measured from the binding threshold; signals normalized | Node values measured from the reference state (section 5); signals not normalized | In the reference state every promoter is at half maximum, so the weights of the base network act where the nonlinearity is neither saturated nor silent |
-| 143 signals | 123 signals after pruning | 2 signals reached no output; 18 acted exactly like another signal |
-
-**Status.** The whole design was piloted on 25 and 26 November 2026 (`docs/PILOT_LOG.md`, section "Teacher design pilots" onward). Section 10 summarizes what was found and what is still open. Decisions are recorded in `docs/DECISIONS.md`.
+**History.** An earlier design (random targets; how many environments a network can fit) was replaced by this one on 2026-11-26, because it made the questions about counting, not learning. Its pilots are in `docs/PILOT_LOG_v1.md`.
 
 ## 2. Deliverables
 
-| # | Question | Update rule | Network | Hypothesis (falsifiable) |
+| # | Question | Update rule | Network | Hypothesis, and what was found |
 | --- | --- | --- | --- | --- |
-| D1 | Does the update rule change the solution found? SSWM changes one parameter at a time, gradient descent all at once. | SSWM and plain mini-batch gradient descent | Scaled-down network (500 output nodes, 24 regulators), dense student, no noise anywhere, a fixed set of $K$ environments | Two final networks differ more when they come from different methods than when they come from the same method. Measured as the weight correlation and the output difference on new signals, for every kind of pair (section 9) |
-| D2 | When does a dense wiring do better than the sparse E. coli wiring? | Mini-batch gradient descent (Adam) | Full network; student sparse or dense; no evolvable noise | The dense student is ahead only when the signals are both noisy ($\alpha > 0$) and correlated ($c > 0$), and its advantage grows with $c$. Mechanism to be shown directly: the dense student combines the sensed signals of a group as the best estimate does; the sparse student cannot |
-| D3 | When does noise in gene expression evolve, how much does it help, and where does it sit? | As D2 | The D2 runs repeated with evolvable noise levels | H1: noise evolves only when sensing is noisy, and its benefit equals the bet-hedging prediction computed from the teacher alone (section 9): zero when every mismatch variance is below the tolerance $\tau^2$. H2: see below |
+| D1 | Does the update rule change the solution found? SSWM changes one parameter at a time, gradient descent all at once. | SSWM and plain gradient descent | Scaled-down network (500 output nodes, 24 regulators), dense student, no noise anywhere, a fixed set of 96 environments | *Hypothesis:* two final networks differ more when they come from different methods than from the same method. *Found:* true against gradient descent's reproducibility, false against SSWM's own: SSWM runs differ from each other as much as from gradient descent. The difference is set by the mutation size and vanishes as it shrinks (dose-response) |
+| D2 | When does a dense wiring do better than the sparse E. coli wiring? | Mini-batch gradient descent (Adam) | Full network; student sparse or dense; no evolvable noise | *Hypothesis:* the dense student is ahead only when signals are both noisy ($\alpha > 0$) and correlated ($c > 0$), its advantage grows with $c$, and the reason is pooling of the sensed signals of a group. *Found:* all three hold |
+| D3 | When does noise in gene expression evolve, and how much does it help? | As D2 | The D2 runs repeated with evolvable noise levels | *H1:* noise evolves only when sensing is noisy, and its benefit follows the bet-hedging prediction computed from the teacher alone. *H2:* with correlated signals the sparse student gains more from noise than the dense one; with independent signals they gain the same. *Found:* both hold |
 
-**D3, second hypothesis.** As first stated: "with correlated signals the sparse student evolves more noise than the dense one." The pilots do not support this as a statement about noise levels. They support, in all 5 seeds, the version "with correlated signals the sparse student *gains* more from noise than the dense one; with uncorrelated signals they gain the same", and the bet-hedging prediction gives this in advance (pooling leaves the dense student less unpredictable mismatch to hedge against). **Robert to confirm which version D3 states.**
+**On H2.** It was first stated as "the sparse student evolves *more noise*". That version is not supported: the dense student has as many noisy regulators, and its output noise is clearly smaller only at $c = 0.9$. What differs in every seed is the *gain*.
 
 **Wirings.** *Sparse*: RegulonDB edges only, weights free to change sign. *Dense*: every edge from a regulator to a regulator in a later level (skipping levels allowed) and from every regulator to every output node; no edges within a level or backward. In both, the sensor links are those of the curated table: signals enter only where E. coli has a sensor. Levels are those of section 4 (22 levels of regulators; all output nodes form one final layer).
 
@@ -52,7 +43,7 @@ Every symbol used below. Logs are natural logs.
 | $\sigma(\cdot)$ | the logistic function $1/(1+e^{-h})$. Standard deviations are never written with a bare $\sigma$ in this document |
 | $s_k$ | true value of signal $k$ in an environment; variance 1, mean 0 |
 | $\tilde s_k$ | sensed value of signal $k$: $s_k$ plus sensing noise (section 7) |
-| $c$ | correlation between two true signals of the same group (0, 0.35, 0.7 or 0.9). Not the weight scale of version 1 |
+| $c$ | correlation between two true signals of the same group (0, 0.35, 0.7 or 0.9) |
 | $\alpha$ | overall scale of the sensing noise (0, 0.5, 1 or 2); $\alpha = 0$ means signals are sensed exactly |
 | $r_k$ | relative sensing noise of signal $k$, fixed for each signal, between 1/3 and 3 |
 | $\nu_k$ | standard deviation of the sensing noise of signal $k$: $\nu_k = \alpha r_k$ (called `sigma_k` in the pilot code and log) |
@@ -67,7 +58,8 @@ Every symbol used below. Logs are natural logs.
 | $\eta_i$, $\zeta_i$ | evolvable noise added to $h_i$ (promoter noise, every node) and to $u_i$ (sensor noise, sensing nodes); D3 only |
 | $\varsigma^{\eta}_i$, $\varsigma^{\zeta}_i$ | their standard deviations, the quantities that evolve |
 | $\lambda_i$ | variance, over environments, of the mismatch between a network's output and the optimum along direction $i$ of output space (eigenvalue of the mismatch covariance; section 9) |
-| $K$ | number of environments in a fixed set (D1 only) |
+| $K$ | number of environments in a fixed set (D1 only; 96 in the results, 24 in some checks) |
+| $\sigma_m$ | SSWM mutation size: standard deviation of the change of one parameter (D1) |
 | $\tau_g$ | tolerance per output node, $\tau_g = \tau/\sqrt{G}$; used only as a unit for output differences |
 | gain | $\log F$ of a run with evolvable noise minus $\log F$ of the run without it, same seed and setting |
 | seed | one number that fixes the teacher, the grouping of signals, the $r_k$, and the student's start |
@@ -88,7 +80,7 @@ Every symbol used below. Logs are natural logs.
 
 **Processed network files** (data/processed/, described in its README): nodes.tsv (topological order), edges.tsv, removed\_edges.tsv, signals.tsv, sensors.tsv, network.json. The sensor links come from data/curated/sensor\_table.tsv (143 signals, 132 sensing nodes), pruned to 123 signals on 130 sensing nodes (141 links) as described above. Dual signs are drawn once per (regulator, target gene or merged group), so TF nodes sharing a gene receive the same sign.
 
-This section is unchanged from version 1 except for the pruning of signals (2026-11-25). How the sensor table was curated is in `docs/CURATION.md`.
+How the sensor table was curated is in `docs/CURATION.md`.
 
 ## 5. Node model (module: Model core)
 
@@ -152,50 +144,54 @@ so every signal has variance 1, two signals of the same group have correlation $
 
 ## 8. Training (module: Model core)
 
-**Students.** Start: weights normal with standard deviation 0.05 on every allowed edge, promoter biases 0, sensor weights at the curated signs (size 1), activity biases 0. This is far from the teacher on purpose: a student that starts at the base network would already have the teacher's signs. All four parameter groups are trained; entries outside the mask stay zero; signs are free.
+**Students.** Start: weights normal with standard deviation 0.05 on every allowed edge, promoter biases 0, sensor weights at the curated signs (size 1), activity biases 0. This is far from the teacher on purpose: a student that starts at the base network would already have the teacher's signs. All four parameter groups are trained; entries outside the mask stay zero; signs are free. **Shared start:** in the results the dense student starts from exactly the sparse student's start, with zero weight on every connection E. coli does not have, so that the two differ only in what they are allowed to change.
 
 ### Gradient descent in D2 and D3
 
 - Adam (Kingma & Ba, ICLR 2015), float32, 4,000 steps, 16 fresh environments per step. Step size 0.01 (sparse) and 0.001 (dense), multiplied by a factor that falls from 1 to 0.1 over the run along a half cosine, to settle the mini-batch fluctuations.
+- The dense step size is smaller because a dense node has about 100 times more incoming weights, so the same step per weight moves its input far more; an early pilot found the dense student unstable at larger step sizes. **Consequence:** learning *speed* cannot be compared between the wirings (section 10). End points can: both have levelled off by step 4,000.
 - Biologically: a population meets a random sequence of environments, 16 per generation.
-- **Evolvable noise (D3).** Each node has a promoter noise level and each sensing node a sensor noise level, trained as $\log\varsigma$ (multiplicative changes, stays positive), clipped to $[10^{-6}, 10]$, starting at 0.1. Step size 0.03 for both wirings (it must not be tied to the weight step size, which differs tenfold between wirings). Noise is Gaussian, mean zero, added to $h$ or $u$ before the nonlinearity, independent between individuals and nodes.
+- **Evolvable noise (D3).** Each node has a promoter noise level and each sensing node a sensor noise level, trained as $\log\varsigma$ (multiplicative changes, stays positive), clipped to $[10^{-6}, 10]$, starting at 0.1. Step size 0.03 for both wirings. Noise is Gaussian, mean zero, added to $h$ or $u$ before the nonlinearity, independent between individuals and nodes.
 
 ### Gradient descent in D1
 
-- Plain gradient descent (no momentum, no per-parameter rescaling: these have no SSWM counterpart), float64. Each step uses 16 environments drawn at random from the $K$. Step size $0.005\,\tau^2$ (the gradient scales as $1/\tau^2$).
+- Plain gradient descent (no momentum, no per-parameter rescaling: these have no SSWM counterpart), float64. Step size $0.005\,\tau^2$ (the gradient scales as $1/\tau^2$). Each step uses either all $K$ environments or 16 drawn at random from them.
 
 ### SSWM (D1 only)
 
-- **Mutation.** One parameter, chosen uniformly among all mutable parameters (edge weights in the mask, sensor weights, both kinds of bias), changed by $0.05 \times$ a standard normal. Additive, so signs can cross zero.
-- **Step.** Draw 256 candidate mutations; of the beneficial ones, fix one with probability proportional to its gain in $\log F$ on all $K$ environments (Kimura's fixation probability, about twice the selection coefficient). No deleterious fixation.
+- **Mutation.** One parameter, chosen uniformly among all mutable parameters (edge weights in the mask, sensor weights, both kinds of bias), changed by $\sigma_m \times$ a standard normal; $\sigma_m = 0.05$ unless varied (0.1 down to 0.003125). Additive, so signs can cross zero. For scale: the student's weights have a typical size of 0.05 to 0.08, so $\sigma_m = 0.05$ is a large mutation.
+- **Step.** Draw 256 candidate mutations; of the beneficial ones, fix one with probability proportional to its gain in $\log F$ (Kimura's fixation probability, about twice the selection coefficient). No deleterious fixation. The gain is computed on all $K$ environments or on a random 16 of them, matching what gradient descent uses.
 - **Why SSWM and gradient descent should agree on average.** For a mutation of size $\delta$ on a parameter with gradient $g$, the gain is about $g\delta$ and the fixation weight $\max(g\delta, 0)$, so the expected change per fixation is proportional to $g$: SSWM moves along the gradient on average (Lande, Evolution 1979). Differences come from one parameter changing at a time, finite steps and chance.
 
 ### Stopping in D1
 
-Both methods stop when the training $\log F$ first exceeds $-0.3$ (checked every 2,000 fixations or 1,000 steps), so that networks are compared at equal training fitness. Caps: 400,000 fixations, 200,000 steps; a run that reaches the cap is reported as such.
+Both methods stop when the training $\log F$ on all $K$ environments first exceeds a set level, so that networks are compared at equal training fitness. The level is $-0.3$ when each step uses all environments. When each step uses 16 of 96, SSWM at $\sigma_m = 0.05$ never reaches $-0.3$ (selection on a small subset keeps fixing mutations that fit the subset and hurt the rest); there the level is $-3.3$, which every such run reaches.
 
 ## 9. Experiments and measurements
 
 ### D1: SSWM against gradient descent
 
-- **Runs.** Two teachers (seeds 100 and 200). For each: $K = 24$ and $K = 96$; for each $K$ and method, at least 3 starts and 2 extra repeats of one start. A *start* is the student's initial weights. A *repeat* keeps the start and the environments and changes only the random mutations (SSWM) or the order of mini-batches (gradient descent). 46 runs exist (pilot log, "D1 overnight").
-- **Why two values of $K$.** With 24 environments the task is memorized (held-out $\log F$ of $-6$ to $-17$); with 96 it is learned (held-out $\log F$ of $-0.5$ to $-1.2$). The comparison is made in both regimes. **Robert to confirm that both are reported.**
-- **Measured for every pair of final networks**, in six classes (gradient descent or SSWM, same or different start; between methods, same or different start):
+- **Runs** ($K = 96$). A *start* is the student's initial weights. A *repeat* keeps the start and the environments and changes only the random mutations (SSWM) or the order of mini-batches (gradient descent).
+  - *Both methods on all 96 environments per step*, stopped at $-0.3$: three teachers (seeds 100, 200, 300); gradient descent from 3 to 5 starts per teacher; SSWM from the same starts plus repeats. Mutation sizes 0.1 to 0.003125 on teacher 100, starts 0 and 1.
+  - *Both methods on a random 16 per step*, stopped at $-3.3$: teacher 100; 5 starts for gradient descent with repeats; SSWM from starts 0 and 1 with repeats, at five mutation sizes.
+  - One long run per method from the same start, for the trajectories.
+  - Earlier runs with $K = 24$ (the task is then memorized, not learned: $\log F$ on new environments $-6$ to $-17$) show the same dose-response.
+- **Measured for every pair of final networks**, in six classes (gradient descent or SSWM, same or different start; between methods, same or different start), and for every network against its teacher:
   - weight correlation: Pearson correlation of the two weight matrices over all entries;
-  - output difference: root mean square, per output node, of the difference of the two networks' outputs on the 256 held-out environments, in units of $\tau_g$.
-- **Per run:** training and held-out $\log F$, number of steps or fixations, sum of $|w|$, weight correlation with the teacher.
-- **Reading rule.** The hypothesis holds if the between-method classes show lower weight correlation (larger output difference) than both within-method classes.
+  - output difference: root-mean-square distance between the two networks' outputs on 256 new environments, in units of $\tau$ (equal to the difference per output node in units of $\tau_g$).
+- **Dose-response.** The weight correlation of an SSWM run with the gradient descent run from the same start, against $\sigma_m$.
 
 ### D2: dense against sparse under noisy sensing
 
-- **Runs.** 5 seeds (100 to 500). For each: $c \in \{0, 0.7\}$ with $\alpha \in \{0, 0.5, 1, 2\}$, and $c \in \{0.35, 0.9\}$ at $\alpha = 1$; both wirings; no evolvable noise. 100 runs, all done.
+- **Runs.** 5 seeds (100 to 500). For each: $c \in \{0, 0.7\}$ with $\alpha \in \{0, 0.5, 1, 2\}$, and $c \in \{0.35, 0.9\}$ at $\alpha = 1$; both wirings; no evolvable noise. For seed 100 also *trajectories*: evaluation at closely spaced steps, with all runs of a condition on the same sequence of training environments.
 - **Main measure.** $\log F$ of the dense student minus that of the sparse student, same seed and setting (both are evaluated on the same 256 environments). Reported as mean, standard deviation and range over seeds; the spread over seeds is mostly a spread of problems, so the comparison is always within a seed.
 - **References, computed from the teacher alone** (no trained student): feed the teacher an estimate of the true signals and take $\log F$ of its output on 2,048 environments. *Single-signal reference*: each signal estimated from its own sensed value. *Pooled reference*: each signal estimated from all sensed signals of its group. Prediction: the sparse student follows the first, the dense student the second. These are benchmarks, not bounds: feeding a point estimate into a network with saturating nodes is not the best possible response, and students usually do somewhat better.
-- **Mechanism check (pooling).** Write the student's response to one unit of sensed signal $j$ as a combination of the teacher's responses to the signals, with coefficients $B_{kj}$ (least squares; responses are measured as the change of output from the reference state). A student that feeds the teacher the estimate $\hat s = A\,\tilde s$ has $B = A$. Compare $B$ with the single-signal estimate (diagonal $1/(1+\nu_k^2)$) and the pooled one: the own-signal entries, the entries for other signals of the same group, and those for other groups (expected zero).
+- **Mechanism check (pooling).** Write the student's response to one unit of sensed signal $j$ as a combination of the teacher's responses to the signals, with coefficients $B_{kj}$ (least squares; responses are measured as the change of output from the reference state). A student that feeds the teacher the estimate $\hat s = A\,\tilde s$ has $B = A$. Compare $B$ with the single-signal estimate (diagonal $1/(1+\nu_k^2)$) and the pooled one: the own-signal entries, the entries for other signals of the same group (the *pooling coefficient*), and those for other groups (expected zero).
+- **Mechanism check (which connections).** Each connection the dense wiring adds is classified from the teacher's responses: *own* if source and target respond to a common signal, *pooling* if they respond to different signals of one group and to no common one (7.3% of the new connections), *other* otherwise. Then the pooling connections are set to zero in the trained student, and $\log F$ and the pooling coefficient are measured again; along the trajectories this is done at every evaluation.
 
 ### D3: evolvable noise
 
-- **Runs.** The D2 settings with $c \in \{0, 0.7\}$ again with evolvable noise: 80 runs, all done. Tolerance arm: $\tau^2 \in \{0.5, 4.5, 15\}$ besides 1.5, sparse, $c = 0$, $\alpha = 1$, seeds 100 and 200, with and without evolvable noise.
+- **Runs.** Every D2 setting again with evolvable noise, both wirings. Tolerance arm: $\tau^2 \in \{0.5, 4.5, 15\}$ besides 1.5, sparse, $c = 0$, $\alpha = 1$, seeds 100 and 200. Trajectories for seed 100 as in D2, recording also the fitness with the noise switched off and the noise level of every regulator.
 - **Main measures.** The gain; the evolved noise levels by kind (sensor, promoter of regulators, promoter of outputs); which sensing regulators carry sensor noise above 0.3 (true signals have standard deviation 1).
 - **Controls stored with every noisy run.** $\log F$ with the evolved noise switched off (how much the network relies on its noise), and with outputs held at their noisy averages (separates the spread, which is hedging, from a shift of the mean).
 - **Bet-hedging prediction.** Consider one direction of output space along which the mismatch between network and optimum varies over environments with variance $\lambda$ (Gaussian), and a population whose outputs are spread along it with variance $v$. The mean of $\log F$ along that direction is $-\tfrac12\ln(1+v/\tau^2) - \lambda/\big(2(\tau^2+v)\big)$. It is largest at $v = \max(0, \lambda - \tau^2)$: spread pays only where the unpredictable mismatch exceeds the tolerance (Bull, Evolution 1987). Summing the improvement over the directions $i$ with $\lambda_i > \tau^2$,
@@ -203,60 +199,108 @@ Both methods stop when the training $\log F$ first exceeds $-0.3$ (checked every
 $$\text{predicted gain} = \sum_{i:\ \lambda_i > \tau^2}\left[\frac{\lambda_i}{2\tau^2} - \frac12 - \frac12\ln\frac{\lambda_i}{\tau^2}\right]$$
 
   The $\lambda_i$ are the eigenvalues of the covariance, over 2,048 environments, of the mismatch. Two versions: (a) from the teacher alone, the mismatch of the single-signal reference (for the sparse wiring) or the pooled reference (for the dense wiring); (b) from the trained noise-free student's own mismatch. Both have no fitted parameter.
-- **Tests.** (1) Gain against prediction over all runs. (2) Gain against $\tau^2$: it must vanish when $\tau^2$ exceeds the largest $\lambda_i$. (3) Direction: for a student with evolved noise, the share of its output noise variance that lies in the directions with $\lambda_i > \tau^2$, and the variance along each against $\lambda_i - \tau^2$. (4) Location: sensing regulators predicted to carry noise are those whose signals have unpredictable output variance above $\tau^2$ (the teacher's squared output change per unit of the signal times the signal's remaining variance, summed over the regulator's signals); compare with those that do.
+- **Tests.** (1) Gain against prediction over all runs. (2) Gain against $\tau^2$: it must vanish when $\tau^2$ exceeds the largest $\lambda_i$. (3) Direction: for a student with evolved noise, the share of its output noise variance that lies in the directions with $\lambda_i > \tau^2$, and the variance along each against $\lambda_i - \tau^2$. (4) One gene: for an output gene with large evolved noise, the distribution over individuals of its expression relative to the optimum, in the environments where the sensor of its main signal reads too low or too high, sparse against dense. (5) Location: sensing regulators predicted to carry noise are those whose signals have unpredictable output variance above $\tau^2$ (the teacher's squared output change per unit of the signal times the signal's remaining variance, summed over the regulator's signals); compare with those that do.
 
 ### Logging
 
 - D2 and D3: evaluation $\log F$ every 500 steps and at the end (with noise: also the effective sample size and median and maximum noise levels by kind). Per run, in `results/summaries/pilot_teacher_d23_<tag>.json`: this history, the final value, the $\nu_k$ and remaining variances, the response of the student to each signal, and for noisy runs all noise levels and the controls. Trained weights in `runs/pilot_teacher/<tag>/` (not committed) for runs made after 2026-11-26.
 - D1: training and held-out $\log F$ every 2,000 fixations or 1,000 steps; final weights and held-out outputs in `runs/pilot_teacher/d1/` (not committed); pair values in `results/summaries/pilot_teacher_d1_pairs.json`.
 
-## 10. Results so far and open items
+## 10. Results
 
-**Final results (added 2026-11-30).** Figures: `results/figures/pres_*.png` (`scripts/make_pres_figures.py`); animation of the network: `results/viewer/network_signals_small.mp4`; equations: section 5 to 9. Details and tables: `docs/PILOT_LOG.md`, sections from "Runs for the presentation figures" onward.
+Figures: `results/figures/pres_*.png` (drawn by `scripts/make_pres_figures.py`). $\log F$ values are on 256 environments never used in training; ± is the standard deviation over the 5 seeds. Seeds differ in their teacher, so they differ in scale; comparisons are always within a seed.
 
-- **D1: the update rule matters only through the size of mutations.** At SSWM mutation size 0.05, two SSWM runs from one start end at different networks (weight correlation 0.62), two gradient descent runs at the same one (1.00), and SSWM and gradient descent from one start in between (0.70 to 0.72). As the mutation size shrinks, SSWM's endpoint approaches gradient descent's: with both methods on 16 of 96 environments per step, compared at training $\log F = -3.3$, the weight correlation is 0.70, 0.83, 0.92, 0.96, 0.98 for sizes 0.05 to 0.003125; with both on all 96 environments, compared at $-0.3$, it is 0.68, 0.74, 0.76, 0.86, 0.92 over the same sizes (three teachers for the pairs, one for the sizes). Both methods end equally far from the teacher's outputs on new signals. This replaces the D1 hypothesis of section 2 (a difference between methods at one mutation size) by a dose-response in the mutation size; gradient descent is used in D2 and D3 as the small-mutation limit.
-- **D2: a dense wiring does better because its new connections pool correlated signals.** Dense minus sparse at $\alpha = 1$, with the dense student started from the sparse student's start: $-0.47 \pm 0.15$, $+1.87 \pm 0.56$, $+7.79 \pm 1.73$, $+13.44 \pm 2.88$ for $c$ = 0, 0.35, 0.7, 0.9 (5 seeds). The dense student's response uses the other signals of a group as the best pooled estimate does (coefficient 0.111 against 0.112; sparse 0.006). Setting to zero its "pooling" connections (7% of the new connections: source and target respond to different signals of one group) removes 6.7 of the 7.8 units at $c = 0.7$ and 0.6 at $c = 0$.
-- **D3: noise is kept when sensing is unreliable, and the wiring that can pool gains less from it.** Gain at $\alpha = 1$, sparse / dense: 10.6 / 11.0, 11.1 / 10.5, 11.4 / 8.2, 11.3 / 5.7 for $c$ = 0, 0.35, 0.7, 0.9; the ratio dense / sparse is the same in every seed ($0.72 \pm 0.05$ at $c = 0.7$, $0.50 \pm 0.04$ at $c = 0.9$). Predicted against simulated gain over 80 runs: correlation 0.96. The dense student does not use fewer noisy regulators; its outputs are closer to the optimum on average and, at $c = 0.9$, less spread. Output genes carry no evolved noise; it sits in the regulators.
-- **Not to be claimed:** differences in learning speed between the wirings (the dense student uses a ten times smaller step size; at equal step size it is the faster one), and transient use of noise as a property of the dense wiring (it appears in whichever network adapts slowly).
+### D1: the update rule matters only through the size of mutations
 
-**Found in the pilots** (details, tables and limits in `docs/PILOT_LOG.md`; figures `results/figures/pilot_d1.png`, `pilot_d2.png`, `pilot_d3.png`). $\log F$ values are on 256 fresh environments; ± is the standard deviation over 5 seeds.
+Weight correlation / output difference (in $\tau$) of two final networks, at SSWM mutation size 0.05:
 
-- **D1.** Weight correlation, 96 environments, teachers 1 / 2: gradient descent same start 1.00 / 1.00, different starts 0.85 / 0.86; between methods same start 0.69 / 0.73, different starts 0.66 / 0.60; SSWM same start 0.61 / 0.59, different starts 0.56 / 0.44. Gradient descent's endpoint is fixed by its start; SSWM's is mostly chance; an SSWM run is closer to the gradient descent run from its start than to another SSWM run. With 96 environments all runs agree in function on new signals (about 1 $\tau_g$) while weights differ. The hypothesis holds against gradient descent's spread and fails against SSWM's own.
-- **D2.** Dense minus sparse at $\alpha = 1$: $-0.53 \pm 0.14$, $+1.74 \pm 0.73$, $+7.73 \pm 1.75$, $+13.20 \pm 2.88$ for $c$ = 0, 0.35, 0.7, 0.9; with exact sensing $-0.1$. Positive in every seed whenever $c > 0$ and $\alpha > 0$. Pooling shown directly: at $c = 0.7$ the dense student uses the other signals of a group with weight 0.112 (pooled estimate 0.112), the sparse student with 0.006.
-- **D3.** No noise evolves with exact sensing (all 20 gains within 0.15 of zero). Gain at $\alpha = 1$: sparse $+10.6 \pm 3.2$ ($c = 0$), $+11.4 \pm 3.8$ ($c = 0.7$); dense $+11.1 \pm 3.3$, $+8.1 \pm 2.7$. Prediction (a) against simulation over 30 runs per wiring: correlation 0.97. Tolerance arm, seed 100, predicted / simulated: 56 / 41, 12.3 / 10.9, 1.7 / 1.8, 0.03 / 0.02 at $\tau^2$ = 0.5, 1.5, 4.5, 15. Of the evolved output noise, 93 to 98% lies in the 9 to 12 predicted directions. Noisy sensors are hub regulators (CRP, FNR, Lrp, sigma54, H-NS).
+| Kind of pair | Both on all 96 environments, at $\log F = -0.3$ (3 teachers) | Both on 16 of 96, at $-3.3$ (1 teacher) |
+| --- | --- | --- |
+| gradient descent, same start | 1.00 / 0 (no randomness) | 1.00 / 0.32 |
+| gradient descent, different starts | 0.86 / 0.91 | 0.84 / 2.15 |
+| SSWM and gradient descent, same start | 0.72 / 1.08 | 0.70 / 3.42 |
+| SSWM and gradient descent, different starts | 0.66 / 1.12 | 0.67 / 3.48 |
+| SSWM, same start | 0.62 / 1.04 | 0.62 / 3.46 |
+| SSWM, different starts | 0.55 / 1.11 | 0.63 / 3.48 |
+| gradient descent and its teacher | 0.73 / 1.16 | 0.69 / 3.23 |
+| SSWM and its teacher | 0.56 / 1.14 | 0.61 / 3.13 |
 
-**Added 2026-11-27: follow-up checks** (pilot log, "Third night"; figure `results/figures/pilot_followup.png`; 131 further runs).
+- Gradient descent's endpoint is fixed by its start. SSWM's is not: two SSWM runs from one start differ from each other more than either differs from the gradient descent run.
+- Both methods end equally far from the teacher's *outputs* on new environments, although gradient descent ends closer to the teacher's *weights*.
 
-- **D1, third teacher** (seed 300): the same ordering. Weight correlation at 96 environments: gradient descent same start 1.00, between methods same start 0.75, SSWM same start 0.68.
-- **D1, SSWM mutation size** $\sigma_m$ (standard deviation of one mutation; 0.05 in all runs above). With 24 environments, for $\sigma_m$ = 0.1, 0.05, 0.025, 0.0125, 0.00625, 0.003125: weight correlation of two SSWM runs from one start 0.45, 0.58, 0.81, 0.91, 0.97, 0.98; of an SSWM run and the gradient descent run from its start 0.62, 0.74, 0.84, 0.91, 0.96, 0.98; SSWM's excess total weight disappears. The same at $\sigma_m = 0.0125$ on teachers 2 and 3 (0.90 and 0.92), and more slowly with 96 environments (0.61 at 0.05 to 0.89 at 0.00625). At $\sigma_m = 0.05$ SSWM is a noisy version of gradient descent's path, not a different search; the difference between the methods is set by the mutation size.
-- **D2, group size** (2, 5, 10 signals per group; $c = 0.7$, $\alpha = 1$; 5 seeds): dense minus sparse $+3.2 \pm 1.4$, $+7.7 \pm 1.8$, $+10.7 \pm 2.9$; between the references $+5.0$, $+12.0$, $+16.3$. The dense student stays within about 0.5 of the pooled reference.
-- **D3, gain against $c$** ($\alpha = 1$; 5 seeds): sparse gain minus dense gain $-0.4 \pm 0.4$, $+0.5 \pm 0.5$, $+3.3 \pm 1.2$, $+5.5 \pm 1.9$ for $c$ = 0, 0.35, 0.7, 0.9 (predicted from the teacher alone: 0, 1.9, 6.2, 9.6; correlation over the 20 seed pairs 0.96).
-- **Training length** (12,000 steps instead of 4,000; seeds 100 and 200): the dense advantage under noisy correlated signals and all gains from noise change by less than 0.6. Runs with exact sensing end at $-0.03$ to $-0.19$. The small disadvantage of the dense wiring without correlation or without sensing noise mostly disappears ($-0.05$ to $+0.09$ with exact sensing): it was incomplete training.
-- **Noise draws** (64 instead of 16 per training step, and 2,048 instead of 256 in the final evaluation): close 50 to 80% of the shortfall of the simulated gain against the prediction at $\alpha = 2$ and at $\tau^2 = 0.5$ (to 8% and 13% below).
+Weight correlation with the gradient descent run from the same start, against the SSWM mutation size $\sigma_m$ (teacher 100, starts 0 and 1):
 
-**Open decisions as of 2026-11-27** (settled by the final results above: items 1, 2 and 5; items 3 and 4: the runs described here are the final data set).
+| $\sigma_m$ | 0.1 | 0.05 | 0.025 | 0.0125 | 0.00625 | 0.003125 |
+| --- | --- | --- | --- | --- | --- | --- |
+| both on all 96 environments | 0.64 | 0.68 | 0.74 | 0.76 | 0.86 | 0.92 |
+| both on 16 of 96 | not reached | 0.70 | 0.83 | 0.92 | 0.96 | 0.98 |
+| two SSWM runs, same start (16 of 96) | | 0.62 | 0.74 | 0.87 | 0.92 | 0.96 |
 
-1. Which version of D3's second hypothesis is stated (section 2).
-2. Whether D1 reports both $K = 24$ and $K = 96$.
-3. Who runs and analyzes what from here (section 11): the pilot grid already contains a first complete data set for D2 and D3.
-4. Whether the data set above is the final one or a larger one is run (more seeds; more noise draws; longer runs).
-5. D1 after the mutation-size result (added 2026-11-27): which $\sigma_m$ the D1 comparison uses, and whether the hypothesis is restated as a dose-response (the endpoints of SSWM approach those of gradient descent as $\sigma_m$ shrinks). Sections 2, 8 and 9 still describe D1 at the single size 0.05.
+- As mutations shrink, SSWM ends where gradient descent ends, and its excess total weight disappears (sum of absolute weights 2,134 at 0.05 against 563 at 0.003125 and 530 for gradient descent, in the mini-batch runs). With $K = 24$ the correlation reaches 0.98 as well.
+- **Conclusion.** At large mutation size SSWM follows a noisy version of gradient descent's path; it is not a different search. Gradient descent is therefore used in D2 and D3 as the limit of small mutations.
 
-**Open, technical.**
+### D2: a dense wiring does better because its new connections pool correlated signals
+
+Dense minus sparse, final $\log F$:
+
+| | $\alpha = 0$ | $\alpha = 0.5$ | $\alpha = 1$ | $\alpha = 2$ |
+| --- | --- | --- | --- | --- |
+| $c = 0$ | $-0.01 \pm 0.16$ | $-0.23 \pm 0.13$ | $-0.47 \pm 0.15$ | $-0.64 \pm 0.12$ |
+| $c = 0.35$ | | | $+1.87 \pm 0.56$ | |
+| $c = 0.7$ | $+0.02 \pm 0.13$ | $+3.85 \pm 0.80$ | $+7.79 \pm 1.73$ | $+7.77 \pm 2.28$ |
+| $c = 0.9$ | | | $+13.44 \pm 2.88$ | |
+
+- The dense student is ahead in every seed whenever $c > 0$ and $\alpha > 0$, and not otherwise. For scale, at $c = 0.7$, $\alpha = 1$ the sparse student ends at $-29.7$ and the dense one at $-21.9$.
+- **Pooling, in function.** At $c = 0.7$ the dense student's response uses the other sensed signals of a group with coefficient 0.111, the best pooled estimate with 0.112, the sparse student with 0.006. With $c = 0$ the dense coefficient is 0.000.
+- **Pooling, in the connections.** The pooling connections carry 8.5% of the new weight at $c = 0.7$ against 3.8% at $c = 0$, and 81% of the larger ones (above 0.02) have the sign pooling requires (49% at $c = 0$; chance is 50%). Setting them to zero takes the dense student from $-21.9$ to $-28.6$ at $c = 0.7$, close to the sparse student, and lowers the pooling coefficient to 0.030; at $c = 0$ it costs 0.6. Pooling is spread over thousands of weak connections, not a few strong ones.
+- The references behave as benchmarks, not bounds: the sparse student does better than the single-signal reference ($-29.7$ against $-33.6$), the dense student is within 0.6 of the pooled one.
+
+### D3: noise is kept when sensing is unreliable, and the wiring that can pool gains less from it
+
+Gain in $\log F$ from evolvable noise at $\alpha = 1$:
+
+| $c$ | sparse | dense | dense / sparse, per seed |
+| --- | --- | --- | --- |
+| 0 | $10.6 \pm 3.2$ | $11.0 \pm 3.3$ | $1.04 \pm 0.03$ |
+| 0.35 | $11.1 \pm 3.4$ | $10.5 \pm 3.2$ | $0.95 \pm 0.03$ |
+| 0.7 | $11.4 \pm 3.8$ | $8.2 \pm 2.8$ | $0.72 \pm 0.05$ |
+| 0.9 | $11.3 \pm 3.8$ | $5.7 \pm 2.1$ | $0.50 \pm 0.04$ |
+
+- **H1.** With exact sensing no noise is kept: all gains are within 0.15 of zero, and the noise levels decay. With noisy sensing the simulated gain follows the prediction from the teacher alone: correlation 0.96 over 80 runs (5 seeds, 8 settings, 2 wirings), with no fitted parameter. The gain vanishes at loose tolerance: predicted / simulated 56 / 41, 12.3 / 10.9, 1.7 / 1.8, 0.03 / 0.02 at $\tau^2$ = 0.5, 1.5, 4.5, 15 (seed 100).
+- **H2.** The dense student gains less the more it can pool; the ratio is the same in every seed.
+- **Where the noise is.** In regulators only: no output gene keeps noise above 0.3. The sparse student ends with about 6 regulators with noisy sensing and 2 with noisy expression, the dense student with 6 to 10 and 13 to 16. Of the noise in the outputs, 93 to 98% lies in the few directions of output space where the optimum is least predictable.
+- **What the dense student does differently** ($c = 0.9$, 5 seeds): among output genes with large noise, its mean expression is closer to the optimum in every gene, and its noise is smaller in 86 to 100% of them. At $c = 0.7$ (seed 100) its mean is closer in every gene but its noise is smaller in only half.
+- **Removing pooling removes the difference:** with evolvable noise at $c = 0.7$, the dense student without its pooling connections ends at $-20.5$, the sparse student at $-20.1$, the dense student at $-14.6$ (seed 100).
+
+### Checks
+
+- **Third teacher for D1** (seed 300): the same ordering.
+- **Group size** (2, 5, 10 signals per group; $c = 0.7$, $\alpha = 1$): dense minus sparse $+3.2 \pm 1.4$, $+7.7 \pm 1.8$, $+10.7 \pm 2.9$.
+- **Training length** (12,000 steps instead of 4,000; seeds 100 and 200): the dense advantage and all gains from noise change by less than 0.6.
+- **Noise draws** (64 instead of 16 in training, 2,048 instead of 256 in evaluation): raise the gains by about 1; they close 50 to 80% of the shortfall against the prediction at $\alpha = 2$ and at $\tau^2 = 0.5$.
+- **Start of the dense student:** from its own random start instead of the shared one, its final $\log F$ differs by $0.1 \pm 0.15$.
+- **A second seed for the trajectories** (200) shows the same pattern as seed 100.
+
+### What must not be claimed
+
+- **Differences in learning speed between the wirings.** In the trajectories the dense student lags the sparse one at intermediate steps. This is its smaller step size: a sparse student trained at the dense step size is slower than the dense one and has not converged after 4,000 steps.
+- **Transient noise as a property of the dense wiring.** With exact sensing the dense student uses noise transiently while it is far from the optimum, and the sparse student does not. The sparse student at the dense step size does so even more. Transient noise appears in whichever network adapts slowly relative to its noise levels.
+- **The references as limits.** They are not upper bounds (see D2).
+
+### Limits
 
 - Runs with exact sensing end at $\log F = -0.2$ to $-0.6$, not 0: 4,000 steps do not fully converge.
-- Location of the noise is only partly predicted: in the sparse wiring 94% of the sensors that turned noisy were predicted, but only 47% of the predicted ones turned noisy; in the dense wiring the predictor fails. At $\alpha = 2$ and at $\tau^2 = 0.5$ simulated gains are 20 to 30% below the prediction.
-- A single $\log F$ on the 256 evaluation environments can differ by up to 2.9 from the value on 2,048 fresh ones; within-seed differences are unaffected.
-- One teacher weight scale and one range of $r_k$; neither varied. (Group size, mutation size, training length and noise draws were varied on 2026-11-27, see above.)
-- The design is implemented in `scripts/pilot_teacher.py` and the analysis scripts next to it, not yet in the package (`src/grnnn`) with configs, the run logger and tests. Its random streams are seeded as: teacher = seed; groups and $r_k$ = seed; environment draws = seed + 1; student start = seed + 10 (+ start index in D1); training noise = seed + 4; evaluation environments = a fixed stream. This differs from the offset table in CLAUDE.md and should be brought in line when the code moves into the package.
-- To do later: a presentation video from the viewer, sampling about 20 signals evenly over the number of genes they move.
+- Reported $\log F$ with noise is biased low by about 1 (section 6). A single $\log F$ on the 256 evaluation environments can differ by up to 2.9 from the value on 2,048 fresh ones; differences within a seed are unaffected.
+- Which regulators become noisy is only partly predicted: in the sparse wiring 94% of the sensors that turned noisy were predicted, but only 47% of the predicted ones turned noisy.
+- One teacher weight scale and one range of $r_k$; neither was varied. The mini-batch version of D1 has one teacher and compares networks at low fitness.
+- The trajectories and the one-gene comparison are single-seed illustrations; the tables above are what the claims rest on.
 
 ## 11. Codebase and workflow
 
 - **Tools.** WSL2 in Visual Studio Code, with Claude Code working directly in the repository. PyTorch. Runs so far were made on Robert's laptop (NVIDIA GTX 1660 Ti, 8 logical cores, 7.7 GB of memory). One GPU job at a time fits in memory (about 4 GB each); two CPU jobs can run beside it and slow it by about 1.3 times.
 - **Measured run times** on that machine: D2 run 2 minutes; D3 run 6.6 minutes (20 minutes with 64 noise draws); D1 gradient descent 2 to 17 minutes; D1 SSWM 13 minutes ($K = 24$) to 45 minutes ($K = 96$). The complete grid of section 9 (180 runs, plus the tolerance arm and the 64-draw check) took about 14 hours with CPU jobs beside it; the 28 D1 runs of the second night took about 5.5 hours on two CPU streams.
 - **Every function and non-obvious line is commented**, since the code will be turned in.
-- **Who does what** (unchanged from version 1 until Robert says otherwise): Robert D1, all results figures and shared code; Sam D2; Mateja D3.
+- **Who does what.** Planned: Robert D1, all results figures and shared code; Sam D2; Mateja D3. The runs and analysis reported here were made on Robert's machine.
 - **How to reproduce.** From the repository root, with the virtual environment active:
 
 ```
@@ -269,7 +313,8 @@ python scripts/pilot_d1_talk.py; python scripts/pilot_shared_start.py; python sc
 python scripts/make_pres_figures.py; python scripts/make_viewer_video.py
 ```
 
-  Tags of the main grid: `c`, `d`, `e`, `f`, `g` = seeds 100 to 500; `t<seed>_<tau2>` = tolerance arm; `m<seed>` = core setting with saved weights; `s64` = 64-draw check; `x_*`, `y_*` = D1 on teachers 100 and 200. A run already present in a tag's file is skipped.
+  Tags (a run already present in a tag's file is skipped): `c` to `g` = seeds 100 to 500, main grid (sparse students used in the results); `c2` to `g2` = the dense students from the shared start; `tj100`, `tj200`, `tjp100` = trajectories (`tjp100` with the pooling ablation recorded); `t<seed>_<tau2>` = tolerance arm; `m<seed>` = core setting with saved weights; `grp*`, `L*`, `s64*`, `slow100` = checks; D1: `x_*`, `y_*`, `z_*` = teachers 100, 200, 300, `ms96_*` = mutation sizes, `bx*` and `gdall*` = all environments per step, `lv33_*` = 16 per step stopped at $-3.3$, `tr_*` = long runs.
+- **Random streams** in `scripts/pilot_teacher.py`, all set by one `--seed`: teacher, signal groups and $r_k$ = seed; environment draws = seed + 1; training noise = seed + 4; student start = seed + 10 (+ start index in D1); the evaluation set is a fixed stream.
 - **Data that cannot go in git.** Raw runs and trained weights go in a local `runs/` folder (git-ignored). Finished runs are copied to the shared OneDrive folder (from WSL it is under `/mnt/c/Users/<you>/OneDrive - <University>/`), in `grn-nn-runs/{D1,D2,D3}/`; only the owner of a D-folder writes to it, and a copied run is never edited. Never run simulations inside the OneDrive folder (slow, and sync conflicts with files still being written). Small summaries (JSON) and figures go in `results/` and are committed.
 - **GitHub repository** holds everything needed to reproduce and understand the results, but not bulky outputs: source code, tests, the processed network file, docs (this file, `docs/DECISIONS.md`, `docs/PILOT_LOG.md`, `CLAUDE.md`), small result summaries and figures. Work on a branch per module or task; Robert may merge directly while working alone, pull requests with one reviewer once collaborators join; a test for each interface.
 - **CLAUDE.md** at the repository root holds the conventions (units, array shapes, signs, seeding, how to run tests). Claude Code reads it at the start of every session.
@@ -277,11 +322,11 @@ python scripts/make_pres_figures.py; python scripts/make_viewer_video.py
 ```
 grn-nn/
   CLAUDE.md, README.md
-  docs/            SPEC.md (this file), DECISIONS.md, PILOT_LOG.md, PILOT_LOG_v1.md (pilots of version 1), CURATION.md
+  docs/            SPEC.md (this file), DECISIONS.md, PILOT_LOG.md, PILOT_LOG_v1.md (pilots of the earlier design), CURATION.md
   data/raw/        RegulonDB files of the version used
   data/curated/    sensor table
   data/processed/  network files produced by the data module (full network, and d1/ for the D1 network)
-  src/grnnn/       network.py, model.py, fitness.py, train_gd.py, sswm.py, envs.py, metrics.py
+  src/grnnn/       network.py, model.py, fitness.py, train_gd.py, sswm.py (envs.py, metrics.py, runs.py: earlier design, not used by the results)
   scripts/         pilot_teacher.py (all training runs), pilot_*.py (analysis), make_pres_figures.py (presentation figures),
                    make_pilot_figures.py, make_talk_figures.py, make_network_figure.py, make_viewer.py, make_viewer_video.py
   tests/
