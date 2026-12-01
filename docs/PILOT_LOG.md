@@ -819,3 +819,13 @@ each signal by 1/(1 + sigma_k^2), which both wirings do).
   trajectory runs with the pooling ablation recorded (tag `tjp100`, `--ablate_pooling`) stopped at 1 of 4;
   `runs/pilot_teacher/versions/gpu_resume.sh` finishes them when the GPU returns. The run that is done (c 0, no evolvable
   noise) reproduces the `tj100` dense run exactly; loss without pooling connections 31.9 against 31.1 at the end.
+
+**Control for the pooling ablation (2026-11-30).** How the ablation is computed: the dense student's connections in the
+"pooling" class (a fixed set per seed, about 35,000 of the 476,830 new connections, chosen from the teacher's responses and
+not from the student's weights) are set to zero, everything else including the noise levels is left as trained, and
+log F is evaluated again without retraining. Deleting trained connections costs something whatever they do, so the
+ablated curve lies slightly above the dense curve even with independent signals. Control (5 seeds, alpha = 1, no evolvable
+noise, 512 new environments): removing the pooling connections costs 0.94 at c = 0 and 7.80 at c = 0.7; removing as many
+randomly chosen "other" new connections costs 0.57 and 0.55 (they carry about twice the summed weight at c = 0 and about
+the same at c = 0.7). The pooling-specific cost is therefore about 0.4 at c = 0 and 7.2 at c = 0.7.
+
