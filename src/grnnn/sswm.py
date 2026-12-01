@@ -24,10 +24,17 @@ class SSWM:
     s (K, d), theta (K, G): all environments; tau fitness width; sigma_m mutation size.
     scale_range: optional (low, high); each mutation then draws its own standard deviation,
         log-uniform in that range, in place of sigma_m.
+    batch: optional number of environments on which each step's mutations are evaluated (a random
+        subset, redrawn every step); None = all environments.
+    batch_gen: optional torch.Generator for those subsets. One permutation of the K environments is
+        drawn from it per step, whether or not a mutation fixes, so a gradient descent run that draws
+        its mini-batches from an equally seeded generator sees the same subsets in the same order.
+        None = subsets come from the mutation stream (earlier behavior).
     """
 
     def __init__(self, p, st: Structure, s, theta, tau, seed, sigma_m=0.05, n_candidates=256, batch=None,
-                 scale_range=None):
+                 scale_range=None, batch_gen=None):
+        self.batch_gen = batch_gen
         if scale_range is not None and not 0 < scale_range[0] < scale_range[1]:
             raise ValueError(f"bad scale_range {scale_range}")
         self.scale_range = scale_range
@@ -114,7 +121,7 @@ class SSWM:
         rows, size = self.propose()
         env = None
         if self.batch is not None and self.batch < len(self.s):
-            env = torch.randperm(len(self.s), generator=self.gen)[: self.batch]
+            env = torch.randperm(len(self.s), generator=self.gen if self.batch_gen is None else self.batch_gen)[: self.batch]
         gain = self.gains(rows, size, env).clamp(min=0)  # no deleterious fixation
         if not torch.isfinite(gain).all():
             raise FloatingPointError("non-finite fitness gain")

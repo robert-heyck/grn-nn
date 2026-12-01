@@ -28,7 +28,7 @@ for c in (0.0, 0.35, 0.7, 0.9):
             print(f"  c {c:4} alpha {a:3}: sparse {ms(sp)} dense {ms(de)} gap {ms(gap)}  [{' '.join(per)}]")
             out["d2"].append({"c": c, "alpha": a, "sparse": sp, "dense": de, "gap": gap})
 print("\nD3: evolvable noise. gain = noisy - noise-free (same seed); noisy sensors = sensor noise > 0.3 (of 130); rho = Spearman(sensor noise, unpredictable variance)")
-for c in (0.0, 0.7):
+for c in (0.0, 0.35, 0.7, 0.9):
     for a in (0.0, 0.5, 1.0, 2.0):
         row = {"c": c, "alpha": a}
         for w in ("sparse", "dense"):

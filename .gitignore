@@ -21,3 +21,7 @@ Thumbs.db
 
 # Who is using this copy (asked once by Claude Code)
 CLAUDE.local.md
+
+# Local bundles and the full-size video (the 1280-wide copy is committed)
+*.zip
+results/viewer/network_signals.mp4

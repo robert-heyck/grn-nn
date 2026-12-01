@@ -1,6 +1,6 @@
 """Pairwise comparison of the D1 pilot runs (teacher design; see docs/PILOT_LOG.md). Run from the repository root.
 
-For each teacher (tags x_ = seed 100, y_ = seed 200) and number of environments K: weight correlation and held-out output
+For each teacher (tags x_ = seed 100, y_ = seed 200, z_ = seed 300) and number of environments K: weight correlation and held-out output
 difference (in tau_g) for every pair of final networks, grouped by method and by same or different start.
 Reads the raw runs in runs/pilot_teacher/d1/ (not committed). Writes results/summaries/pilot_teacher_d1_pairs.json.
 """
@@ -8,7 +8,8 @@ import json, glob, itertools, numpy as np
 N_OUT = 500
 CATS = ["GD, same start", "GD, different starts", "SSWM, same start", "SSWM, different starts", "between, same start", "between, different starts"]
 allrows = {}
-for pre, seed in (("x", 100), ("y", 200)):
+for pre, seed in (("x", 100), ("y", 200), ("z", 300)):
+    if not glob.glob(f"runs/pilot_teacher/d1/pilot_teacher_d1_{pre}_gd*.teacher.json"): continue  # teacher not run
     r = {}
     for f in sorted(glob.glob(f"runs/pilot_teacher/d1/pilot_teacher_d1_{pre}_*.json")):
         if f.endswith(".teacher.json"): continue

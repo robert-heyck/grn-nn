@@ -272,6 +272,26 @@ def test_sswm_run_improves_and_caches_stay_exact():
     assert (p["W"][~st.mask] == 0).all()
 
 
+def test_sswm_batches_follow_their_own_stream():
+    """With batch_gen, step n evaluates mutations on the n-th subset of that stream, whatever the mutations are."""
+    net = network.load_network(ROOT / "data/processed/d1")
+    st = model.make_structure(net, 3, dtype=F64)
+    s = torch.as_tensor(envs.make_signals(12, st.n_signals, 0), dtype=F64)
+    theta = model.forward(model.init_params(st, 0.7), st, s) - 0.3
+    seen = {}
+    for mutation_seed in (0, 1):
+        run = sswm.SSWM(model.init_params(st, 0.7), st, s, theta, fitness.tau(500), mutation_seed, batch=4,
+                        batch_gen=torch.Generator().manual_seed(123))
+        used, gains = [], run.gains
+        run.gains = lambda rows, size, env=None: (used.append(env.tolist()), gains(rows, size, env))[1]  # record each subset
+        for _ in range(5):
+            run.step()
+        seen[mutation_seed] = used
+    ref = torch.Generator().manual_seed(123)  # what a gradient descent loop with this seed would draw
+    expected = [torch.randperm(12, generator=ref)[:4].tolist() for _ in range(5)]
+    assert seen[0] == expected and seen[1] == expected
+
+
 def test_broad_mutation_sizes(tiny):
     """Sizes have a log-uniform scale in the given range; default sizes are unchanged."""
     st, p, s = tiny

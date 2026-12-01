@@ -1,432 +1,20 @@
 # Pilot log
 
-Results of the pilot runs of 2026-11-23, for Robert to review. Nothing here is a decision:
-DECISIONS.md and SPEC.md are unchanged by it. Every pilot used one random seed.
-
-## To do later
-
-- **REMIND ROBERT, when the results of pilots 10-12 are pushed and the repo is about to be shared: create the shared OneDrive folder first.**
-- Robert: say when collaborators have joined, so pull requests resume (CLAUDE.md, Git).
-- Redraw the network figure so it reads as a sparse neural network.
-- Video for the presentation from the unit-signal viewer (`results/viewer/`, `scripts/make_viewer.py`): about 20 signals, sampled
-  evenly over the number of output genes they move, each lighting up the network in turn. Feasible: render the frames with
-  matplotlib from the same data and layout and write an MP4 or GIF (needs ffmpeg or pillow). Asked for by Robert 2026-11-25.
-
-## Terms used below
-
-- **log F**: mean log fitness over the K environments; 0 is perfect, "fit" means above -0.5.
-- **Full network**: 242 TFs, 6 sigma factors, 1,833 outputs. **D1 network**: 18 TFs, 6 sigma
-  factors, 500 outputs, 21 signals, 11 hidden layers.
-- **Progress p**: 1 - log F / (initial log F); 0 at the start, 1 at a perfect fit.
-- **Plain**: gradient descent with one fixed step size for all parameters. **Adam**: gradient
-  descent that rescales the step of each parameter separately.
-- **Target displacement, two dimensionless numbers (proposed names):**
-  - D = distance of the targets from the untrained outputs, in units of tau. Without
-    clipping D = delta / tau.
-  - kappa = the part of that squared distance that differs between environments, in units of
-    tau^2. Without clipping kappa = delta^2 gamma / tau^2. Capacity is finite only if kappa > 1.
-  - Targets above the ceiling beta are set to beta (clipping), which shortens some
-    displacements. **D_eff and kappa_eff** are D and kappa measured on the clipped targets.
-    delta, gamma and tau themselves never change.
-- **Common-shift solution**: the network learns the displacement shared by all environments
-  and nothing environment-specific. Its log F is about -kappa_eff / 2 for large K.
-
-All runs except pilots 1, 3 and 7 used D = 2, gamma = 0.5 (kappa = 2). About 14-15% of targets
-were clipped, so D_eff is about 1.8 and kappa_eff about 1.6.
-
-## Pilot 1: initial weight size c
-
-- **Question:** which starting weight size c lets signals reach the outputs without
-  saturating nodes or driving them to absurdly low concentrations?
-- **Success:** under 10% of nodes saturated, 90% of responsive outputs varying by more than
-  0.001 across signals, no node with mean x below -5; take the largest such c.
-- **Result: passed, c = 0.7** (1.2% saturated; lowest mean x = -3.6; at c = 0.8 it is -6.0).
-
-## Pilot 2: step size of plain gradient descent
-
-- **Question:** how large a step size can we use while the result stays independent of the
-  step size, as if we followed the gradient continuously?
-- **Success, both needed:** (a) the loss, averaged over 100-step windows, never rises by more than
-  1%; (b) the halving check: rerun at half the step size and compare how far W and b have
-  moved from their start *when both runs have the same progress p*. The distances must agree
-  within 10% at two or more values of p. If they differ, the two runs took different paths,
-  so the step size is affecting the solution.
-- **Result:** largest passing step size (one K each; 3,000 steps):
-
-  | Setting | Step size | log F reached | kappa_eff / 2 |
-  | --- | --- | --- | --- |
-  | full, mode 1, K = 8 | 0.125 | -0.760 | 0.79 |
-  | full, mode 2, K = 8 | 0.125 | -0.758 | 0.79 |
-  | full, mode 3, K = 64 | 0.0039 | -0.795 | 0.79 |
-  | D1, mode 3, K = 24 | 0.0625 | -0.724 | 0.78 |
-
-- **Caution:** these runs end near the common-shift solution, so they had barely started on the
-  environment-specific part. The check was therefore made mostly on the easy phase. Larger step
-  sizes went further in D1 (-0.319 at 0.5) but along a different path.
-- **Failed first attempt:** used (a) only. Window averages hid blow-ups in the first 100 steps
-  (one step lost 44 in log F). Its file, `pilot2_firstpass_invalid.json`, must not be used.
-
-## Pilot 3: can the optimizer fit when it must be possible?
-
-- **Question:** with gamma = 0 all environments need the same shift, which output biases alone
-  can supply. Does every mode reach it?
-- **Success:** log F > -0.5 for modes 1-3 at K = 1, 16, 128.
-- **Result: passed**, in 763-769 steps (modes 1, 2) and about 222 steps (mode 3). Runs stopped at
-  -0.5. (D = 2; D_eff = 1.81.)
-
-## Pilot 4: Adam or plain gradient descent
-
-- **Question:** is plain gradient descent good enough to use outside D1?
-- **Spec's rule:** switch if Adam's *final* log F is better by more than 0.05; consider switching
-  if plain takes more than 10 times as long.
-- **Result: not decided.** 10,000 steps (1,500 with noise) instead of running to a plateau.
-  Plain had one step size (from pilot 2), Adam the best of four, chosen on this same result.
-
-  | Setting | Plain log F | Best Adam log F | Seconds for the whole run, plain / Adam | Seconds to reach -0.5, plain / Adam |
-  | --- | --- | --- | --- | --- |
-  | mode 1, K = 4 | -0.611 | -0.312 | 285 / 296 | never / 4-49 |
-  | mode 3, K = 256 | -0.793 | -0.321 | 360 / 367 | never / 50-94 |
-  | noise, mode 2, K = 16 | -0.906 | -0.593 | 86 / 97 | never / never |
-
-  One Adam step size (0.03) got stuck at log F = -9.5 in mode 3.
-- **Reading:** in mode 3 plain sits at -0.793, matching the common-shift solution (-0.795) and
-  almost flat. It may be that the untrained network responds so weakly to signals (spread
-  0.014) that the gradient for the environment-specific part is tiny, so plain needs very many
-  steps at 0.0039. This is a hypothesis; a longer plain run would test it.
-- **Not known:** whether the noise was used in the noisy run (final noise levels were not
-  saved). The *effective sample size* was monitored: the number of equally weighted noise
-  draws that carry as much information as the 64 drawn. Near 64, the draws have similar
-  fitness; near 1, one draw dominates and the estimate is poor. It stayed at 64, so the
-  estimate was accurate. It says nothing about output-gene noise and does not show that
-  the noise was unused, as an earlier summary wrongly claimed.
-
-## Pilot 5: are SSWM mutations small enough to act like a gradient?
-
-- **Question:** the argument that SSWM follows the gradient on average assumes that one mutation
-  changes log F by (gradient) x (mutation size). Is that true for sigma_m = 0.05?
-- **Test:** draw random mutations (768 at the start, 2,000 at each p below); compare the actual
-  change in log F with that prediction. The *median error* is the median over mutations of
-  |actual - predicted| / |predicted|: 0.1 means a typical mutation is 10% off.
-- **Spec's rule:** halve sigma_m if the typical error exceeds 10% (we read "typical" as the
-  median, choice 10 below).
-- **Result: passes early, fails late** (D1, mode 3, K = 24, sigma_m = 0.05 / 0.025 / 0.0125):
-
-  | p | fixations | median error | beneficial mutations at 0.05 |
-  | --- | --- | --- | --- |
-  | 0 | 0 | 0.02 / 0.01 / 0.01 | 46% |
-  | 0.25 | 1,096 | 0.04 / 0.02 / 0.01 | 49% |
-  | 0.50 | 3,598 | 0.17 / 0.08 / 0.05 | 40% |
-  | 0.75 | 49,815 | 0.93 / 0.46 / 0.23 | 27% |
-  | 0.90 | 115,963 | 1.92 / 0.93 / 0.48 | 15% |
-
-- **Reading:** expected near an optimum. The actual change is g m + H m^2 / 2 (gradient g,
-  curvature H, size m). As g goes to 0 the second term dominates for any fixed m.
-- **Run time:** the 40 minutes were a time limit I set, not convergence. log F passed -0.5 after
-  about 32,000 fixations (4.6 min; points were saved every 4,500), then crept from -0.49 to
-  -0.055 over the remaining 254,000. The spec's plateau rule (an improvement below 1e-4 per 500
-  fixations) was never met. When other thresholds would first have stopped the first stage:
-
-  | Improvement per 500 fixations below | fixations | minutes | log F |
-  | --- | --- | --- | --- |
-  | 3e-3 | 45,500 | 6.6 | -0.41 |
-  | 1e-3 | 104,000 | 14.7 | -0.19 |
-  | 5e-4 | 149,000 | 20.7 | -0.13 |
-  | 2e-4 | 248,000 | 34.8 | -0.07 |
-  | 1e-4 (spec) | not reached | over 40 | |
-
-## Pilot 6: SSWM speed and precision
-
-- **Question:** CPU in double precision or GPU in single precision?
-- **Result:** CPU double precision, 5.1 ms per step. CPU single: 4.4 ms, with gains up to 1.5%
-  wrong. GPU: 14-24 ms; timings are rough (the first GPU run may include warm-up).
-
-## Pilot 7: noisy-fitness estimator
-
-- **Question:** is the estimator of SPEC section 6 implemented correctly?
-- **Success:** equals the noise-free formula at zero noise, brute-force simulation on a tiny
-  network, and the exact small-noise formula. **Result: passed.**
-
-## Choices I made, for review
-
-| # | Choice | Why |
-| --- | --- | --- |
-| 1 | D1 layers recomputed within its 24 regulators | A layer is the longest path in the network being run |
-| 2 | Weights stored as (nodes, regulators), not (nodes, nodes) | Outputs regulate nothing |
-| 3 | Base seeds are multiples of 100 | Seed + offset cannot collide between runs |
-| 4 | D = 2, gamma = 0.5; K = 8 (modes 1, 2), 64 (mode 3), 24 (D1) in pilot 2 | Unknown capacity; a guess around the estimates |
-| 5 | Step sizes searched by halving, 3,000 steps each | Time |
-| 6 | Pilot 3 stops at log F = -0.5 | It only asks whether the criterion is reached |
-| 7 | Pilots save JSON summaries, not full run folders | The run logger is not written |
-| 8 | One seed per pilot | Pilots only set scales |
-| 9 | D1 network stored in `data/processed/d1/` | Same format |
-| 10 | Pilot 5: "typical" error = median over mutations | The spec does not define it; a mean would be dominated by mutations predicted to do almost nothing |
-| 11 | Pilot 2: the halving check is required, with a 10% tolerance | See pilot 2; the 10% is my choice |
-| 12 | Pilot 3 halves the step size if a run diverges | Not needed in the end |
-| 13 | Pilot 4: equal numbers of steps, K = 256 as "near capacity" | Time; capacity unknown, and 256 turned out to be fit by Adam |
-
-# Second round, 2026-11-23
-
-A first launch of pilots 8 and 9 was lost (VS Code restarted, probably because six SSWM
-processes used too much memory). The results below are from the relaunch.
-
-## Pilot 8: SSWM mutation size
-
-- **Question:** which mutation size gives the best log F in a fixed time?
-- **Setup:** D1, mode 3, K = 24, kappa_eff = 1.55, all 24 environments per step, 45 minutes on one
-  core (two runs at a time, sharing the machine with pilot 9), 2 seeds. "Broad" draws each
-  mutation's standard deviation log-uniform in 0.005-0.5. No stopping rule, no shrinking.
-- **Result** (log F, seed 0 / seed 1):
-
-  | Minutes | 0.05 | 0.2 | broad |
-  | --- | --- | --- | --- |
-  | 5 | -0.506 / -0.466 | -0.399 / -0.370 | -0.431 / -0.480 |
-  | 10 | -0.294 / -0.273 | -0.240 / -0.201 | -0.296 / -0.335 |
-  | 20 | -0.125 / -0.119 | -0.125 / -0.096 | -0.161 / -0.165 |
-  | 30 | -0.075 / -0.075 | -0.082 / -0.072 | -0.109 / -0.105 |
-  | 45 | **-0.045 / -0.053** | -0.060 / -0.059 | -0.070 / -0.069 |
-  | minutes to fit (-0.5) | 5.3 / 4.5 | 3.3 / 3.0 | 3.8 / 4.5 |
-
-- **Reading:** 0.2 is faster early, 0.05 ends best, broad is never best. At 0.2, some late
-  steps (1,579 and 5,190) had no beneficial candidate among 256, so it is becoming too large;
-  at 0.05 there were none. No run had converged.
-- **Doubling rule** (a run is long enough if doubling its length changes log F by less than the
-  seed spread): not met by any run. From 22.5 to 45 minutes log F still rose by 0.056 (0.05), 0.038
-  (0.2) and 0.074 (broad), against a gap between the two seeds of at most 0.008. Two seeds give
-  only a rough spread, and it is so small that this rule may be too strict to be useful.
-
-## Pilot 9: plain gradient descent, is it slow or stuck?
-
-- **Question:** with the largest learning rate obeying the drop rule (log F on all environments
-  never falls more than 0.05 below its best), does a long run get past the common-shift solution?
-- **Setup:** search from large to small rates (factor 2), 3,000 steps, then 60,000 steps at the first
-  rate that passes. delta/tau = 2, gamma = 0.5, one seed.
-- **Result:**
-
-  | Setting | Rate | log F at 60,000 steps | -kappa_eff / 2 | Gain in last 10,000 steps | Minutes |
-  | --- | --- | --- | --- | --- | --- |
-  | D1, mode 3, K = 24 | 0.25 | -0.012 | -0.78 | 0.0045 | 31 |
-  | full, mode 1, K = 4 | 0.125 | -0.511 | -0.81 | 0.0172 | 41 |
-  | full, mode 3, K = 256 | 0.0039 | -0.791 | -0.80 | 0.0002 | 53 |
-
-- **Reading:** D1 works. Full mode 1 is slow: it had not reached -0.5, which Adam reached in 4-49
-  seconds. Full mode 3 is stuck in practice: at its final pace it would need over 10 million
-  steps to fit, unless it speeds up; Adam reached -0.5 in 50-94 seconds at three of four rates
-  (pilot 4). Adam's runs were not held to the drop rule.
-- **Note on D1:** plain gradient descent reached -0.012 on the GPU in 31 minutes; the best SSWM run
-  reached -0.045 in 45 minutes on one core. Not a like-for-like comparison.
-
-# Run logger (2026-11-24), choices to review
-
-| # | Choice | Why |
-| --- | --- | --- |
-| 14 | `scalars.csv` (log F, running minimum, progress) has every step or fixation; the slower quantities (distances from start, sign flips, weights at zero, number of fit environments) go in `structure.csv` every 10 steps or 100 fixations | The spec asks for all of them every step, which slows runs |
-| 15 | For D3, log F is logged at the evaluations only; `training.csv` has the training estimate and noise levels at every step | Follows the evaluation schedule you approved |
-| 16 | `env_seed` sets the environments, the run seed everything else, so repeats share environments | D1's repeats must be comparable |
-| 17 | Gradient descent repeats perturb only the initially nonzero weights (1% of c); new mode 3 edges start at exactly 0 | The spec says new edges start at 0 |
-| 18 | A finished run's folder is never overwritten; reruns are skipped | Protects data |
-| 19 | SSWM stops after 1,000 consecutive steps without a beneficial candidate | Safeguard against an endless loop |
-| 20 | The noisy evaluation goes through environments in blocks of 16 | At large K it would not fit in memory; same numbers |
-
-# Third round, 2026-11-24
-
-## Pilot 10: Adam learning rate under the drop rule
-
-- **Question:** which Adam rates never let log F on all environments fall more than 0.05 below its best?
-- **Setup:** rates 0.001, 0.003, 0.01, 0.03; 6,000 steps (3,000 with noise); delta/tau = 2, gamma = 0.5; one
-  seed. With noise, drops are measured only at the scheduled evaluations.
-- **Result without noise** (log F at the end; "first drop" = step where the drop first exceeds 0.05):
-
-  | Setting | 0.001 | 0.003 | 0.01 | 0.03 |
-  | --- | --- | --- | --- | --- |
-  | mode 1, K = 4 | -0.349 | -0.324 | **-0.315** | -0.314, drop 0.24 at step 1 |
-  | mode 2, K = 4 | -0.224 | -0.194 | **-0.185** | -0.174, drop 0.24 at step 1 |
-  | mode 3, K = 256 | **-0.380** | -0.355, drop 5.2 at step 1 | -0.368, drop 127 at step 1 | see `pilot10.json` |
-
-  Bold: largest rate that obeys the rule (0.01 in modes 1 and 2, 0.001 in mode 3).
-- **With noise** (K = 16): in mode 2 all rates obey the rule; in mode 3 only 0.001 does (largest drop 0.0499,
-  barely); 0.003 drops 0.07, 0.01 drops 0.65, and 0.03 got stuck at log F = -9.5. Run times
-  180-260 s for 3,000 steps, so about 60-85 ms per step including evaluations.
-
-## Pilot 10b: can noise help at these settings?
-
-- **Question:** noise in one output direction u raises log F only if the mismatch along u, squared and
-  averaged over environments, exceeds tau^2 (limit of small noise). Is that so after training?
-- **Result** (largest such value over all directions, in units of tau^2; above 1 means noise can help):
-
-  | Mode, K, delta/tau, gamma | start | after 1,500 Adam steps | log F then |
-  | --- | --- | --- | --- |
-  | 2, 4, 2, 0.5 | 2.0 | 0.18 | -0.21 |
-  | 2, 16, 2, 0.5 | 1.8 | 0.10 | -0.61 |
-  | 3, 16, 2, 0.5 | 1.8 | 0.007 | -0.005 |
-  | 2, 16, 3, 1 | 0.7 | 0.37 | -2.20 |
-  | 2, 64, 2, 0.5 | 1.7 | 0.04 | -0.78 |
-
-- **Reading:** noise can help at the start (the shift common to all environments) but not after training, at
-  or above capacity. Leftover mismatch is spread over many directions. Mean noise levels fell in the
-  noisy runs of pilot 10 (0.01 to 0.0003-0.005), except the run at 0.03 in mode 3, which froze.
-  Averages could hide single nodes with rising noise. So D3 as planned cannot show
-  permanent noise above capacity. Pilot 13 (running) searches for settings where noise helps.
-
-## Pilot 11: capacity of the D1 network (mode 3)
-
-- **Question:** largest K that Adam fits (log F > -0.5)? Adam at 0.003 (0.01 as a second try), because
-  plain gradient descent is slower. delta/tau = 2, gamma = 0.5 (kappa_eff = 1.54). "Fit" is the first
-  time log F crosses -0.5.
-- **Result:**
-
-  | K | 32 | 48 | 64 | 80 | 88 | 96 | 104 | 112 |
-  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-  | steps to fit | 453 | 751 | 1,207 | 2,337 | 6,252 | 11,638 | 29,698 | not in 30,000 (best -0.515) |
-
-  No sharp edge: the steps needed rise quickly with K, so "capacity" depends on the training time. The formula gives
-  25 / (1 - 1/1.54) = 71. Proposed D1 values: K = 48, 72, 96 (awaiting Robert).
-
-## Pilot 12: SSWM cost against K, and the random-16 arm
-
-- **Result** (float64, 2 threads): all environments 5.4, 8.3, 12.8 ms per step at K = 24, 48, 96; random 16:
-  4.1-4.8 ms at any K. 300,000 fixations take about 27, 41, 64 minutes with all environments.
-- **Random 16, K = 48:** after 298,865 steps log F = -0.696, from -0.760 at 27,500 (common-shift level about
-  -0.78). Largest drop below the best so far, checked every 500 steps: 0.003. Very slow; no
-  all-environments run of the same length exists at this K, so the cause is not established.
-
-## Pilot 13: are there settings where noise helps?
-
-- **Question:** in a trained network, would a little noise in any single node raise log F? And does training with
-  evolvable noise end better than without?
-- **Test:** 40 settings (mode 2: K = 2, 4, 8, 16; delta/tau = 2, 4, 6, 8; gamma = 0.5, 1; plus 8 in modes 1 and 3), each
-  trained noise-free by Adam for 3,000 steps; then the exact small-noise gain of every node (`fitness.noise_gains`,
-  positive = helps). Ten settings (the eight largest gains and the two lowest) also trained with evolvable noise from 0.01.
-  One seed; most runs had not converged.
-- **Result: noise helped nowhere.** The largest gain in any node of any setting was 3.5e-6 per unit variance, which is
-  zero in practice; in mode 3 every gain was negative. 28 of 40 settings were not fit; in 15 of these the mismatch exceeded
-  tau in some direction, so noise *could* have helped if it pointed there. In all ten noisy runs no noise level ended above
-  0.0114 (start 0.01) and most fell to about 0.001-0.004. Noisy and noise-free final log F differ by at most 0.023; switching
-  the noise off changes log F by at most 0.0008.
-- **Why (pilot 13b):** noise in TF i moves outputs along J_i, its effect on them. It helps only if the mismatch along J_i
-  exceeds tau. In three settings above capacity the alignment, (J_i.d)^2 / (|J_i|^2 tau^2) averaged over environments
-  (needs to exceed about 1), was at most 0.09 and the median 0.0001-0.005; the value for a random direction is 0.007-0.012.
-  Reason: our targets vary independently for every gene, so the mismatch does not line up with any TF's set of target genes.
-  An output gene's own noise had no meaningful positive gain in any setting.
-- **Limits:** tests single nodes at zero noise around trained solutions, so a joint change of weights and noise could in
-  principle still help; K up to 16 in mode 2; only Adam.
-
-## Pilot 14: does noise help during training?
-
-- **Question:** does a little noise in any node raise log F at some point in a run, below, near or above capacity?
-- **Test:** noise-free Adam training (2,000 steps, one seed, delta/tau = 2, gamma = 0.5); largest gain of any node (per unit
-  variance, positive = helps) at 9 steps, in mode 2 with K = 4, 8, 16, mode 3 with K = 16 and mode 1 with K = 4. Labels are
-  by final log F: mode 2 fits at K = 4 and 8 and not at 16.
-- **Result:** a small benefit at the very start, gone by step 100. Mode 2 and mode 1: largest gain 0.001, at most 1 node above
-  0.001, falling to about 0.0002-0.0005 by step 10 and effectively 0 by step 100, the same at K = 4, 8, 16. Mode 3 (K = 16): largest
-  0.016 at step 1 (6-7 nodes of each TF noise type above 0.001), 0.0006 by step 10, negative from step 300. So there is no
-  sign that above capacity keeps noise useful.
-- **Reading:** a gain of 0.016 is a rise in log F of 0.016 only if the noise variance were 1; at the starting level 0.01 (variance
-  1e-4) it is negligible, and noise would have to grow 100-fold in under 100 steps, which Adam at these rates cannot do.
-  Part of the early gain may come from noise shifting the mean (curvature), not from spreading bets; not separated.
-
-## Pilot 15: larger targets with large, fast noise
-
-- **Question:** does noise become useful with a low starting fitness (about -100), large starting noise and fast noise?
-- **Test:** full network, K = 16, delta/tau = 19, gamma = 0.5, 2,000 Adam steps, one seed. Modes 2 (Adam 0.01) and 3 (0.001);
-  noise-free, small slow noise (start 0.01, rho = 1), large fast noise (start 0.5, rho = 10). Figure:
-  `results/figures/pilot15_trajectories.png`. (An initial sweep of 28 runs, mode 2 only, was stopped at Robert's request.)
-- **Result** (log F noisy minus noise-free):
-  - Small slow noise: no effect in either mode; levels fall from 0.01.
-  - Large fast noise, mode 2: +5.2 at step 20, +2.7 at 40, 0 at 60, then -2.5 for the rest of the run.
-  - Large fast noise, mode 3: about -1 until step 200, **+5 to +7 at steps 300-600**, 0 at 800, -3.8 at 1,000. That is while the
-    noise-free run sits at the common-shift plateau (-39 to -37 at steps 40-200) and then escapes it. Some TF noise levels rise
-    (20 of 248 transcription, 8 activity, above twice their start) over those same steps, then the mean falls.
-  - Noise did not persist usefully: at the end noise-free is better in both modes (mode 2: -32.5 against -35.2; mode 3: -0.53
-    against -1.57).
-- **Bug found here:** levels reaching the maximum (10) stayed there because the clip had zero gradient. Fixed afterward
-  (log sigma is now clipped after each step; test added). In these runs 15 transcription and 7 activity levels (mode 2) and 4
-  transcription (mode 3) were stuck at 10 at the end, so the late part of the large-noise runs is not trustworthy.
-- **Evaluation quality:** effective sample size in mode 3 fell to 0.4% of 256 draws (about 1 draw) at steps 240-1,200, so log F
-  there is estimated from very few effective draws. The spec asks for more draws when this is below 25%; not done here.
-  Mode 3 noise-free also drops by several units in single steps, so the rate 0.001 breaks the drop rule at this delta/tau.
-
-## Pilot 15b: rerun with the bug fixed and more noise draws
-
-- **Changes from pilot 15:** noise levels can come back from the maximum; 128 training and 4,096 evaluation draws; mode 3 at
-  Adam 0.0003 for 6,000 steps (mode 2: 0.01, 2,000 steps). Same seed and targets (K = 16, delta/tau = 19, gamma = 0.5), large fast
-  noise (start 0.5, rho = 10) against noise-free. Figure: `results/figures/pilot15b_trajectories.png`.
-- **Mode 3 (easier to fit: noise-free reaches -0.61):** noisy minus noise-free log F is about 0 until step 500, **+6 to +8.6 at steps
-  750-1,750**, -1 by 2,250 and -5 to -5.7 at 2,750-4,000; at the end -3.1 against -0.61. While the noisy run is ahead, the largest
-  transcription noises rise from 0.5 to 10 (7 of 248 above 1 at step 1,190) and the average dips then rises slightly. This repeats pilot 15.
-- **Mode 2 (above capacity):** +1.7 at step 50, about +0.2 to +0.56 from step 300 on, +0.3 at the end (-32.15 against -32.45).
-  With the bug in pilot 15 the same comparison gave -2.5, so that difference was the bug.
-- **Does the network use the noise?** Switching the noise off at the end changes log F from -3.1 to -18.7 in mode 3, so the
-  trained network relies on it, at least partly by its effect on the mean (large noise shifts outputs). In mode 2 it changes nothing.
-- **Limits:** one seed. In mode 3 the effective sample size was 0.04-3% of 4,096 (about 2-100 draws) over most of the
-  run, so log F there is still uncertain. The noise-free mode 3 run still drops by up to 3.5 in single steps at 0.0003.
-  Noise levels at 10 at the end: 4 transcription, 2 activity (mode 2), 1 transcription (mode 3).
-
-## Pilot 16 (D1 part): noise in mode 3 at large targets
-
-- **Test:** D1 network, mode 3, gamma = 1, delta/tau = 16 (starting log F about -64), Adam 0.001, 6,000 steps, one seed; K = 16, 24, 32;
-  noise-free against large fast noise (start 0.5, rho = 10). Figure: `results/figures/pilot16_trajectories.png`. Orange curve = log F if
-  each output sat at its noisy average without spread (`fitness.mean_only_log_fitness`).
-- **None of the three K is fit at these targets** (noise-free log F after 6,000 steps: -1.8, -3.8, -9.5, all still improving), so the
-  planned labels "below / near / above capacity" do not apply; they only order the difficulty.
-- **Result** (log F, noise-free / noisy / averages without spread):
-
-  | K | step 500 | step 1,000 | step 6,000 |
-  | --- | --- | --- | --- |
-  | 16 | -40.1 / -32.6 / -44.7 | -18.4 / -16.8 / -43.1 | -1.8 / -2.4 / -17.0 |
-  | 24 | -48.0 / -48.1 / -48.0 | -41.3 / -37.9 / -42.3 | -3.8 / -5.9 / -18.3 |
-  | 32 | -48.1 / -48.2 / -48.2 | -44.0 / -43.9 / -43.9 | -9.5 / -9.5 / -9.5 |
-
-  K = 16 and 24: noise is ahead for a while, as in mode 3 on the full network, then behind. One or two transcription levels and up to four
-  activity levels rise to about 10 (the maximum) after step 300-600 and stay high; the others decay. The noisy log F is far above the
-  averages-only value (by 14.6 and 12.4 at the end), so the spread itself carries fitness: this is hedging, not a mean shift. K = 32: all
-  noise decays and noise makes no difference.
-- **Reading:** noise was used where the targets were easier, not where they were hardest. With noise switched off at the end log F is
-  -21.0 and -21.2 (K = 16, 24), so the noisy networks depend on it.
-- **Limits:** one seed, no convergence; effective sample size in the noisy runs at K = 16 and 24 was about 0.1-3% of 2,048 (about 2-60 draws).
-
-# Quick pilots of each deliverable, 2026-11-24
-
-## D1 quick pilot: do SSWM and gradient descent find different networks?
-
-- **Setup:** D1 network, mode 3, delta/tau = 2, gamma = 0.5, all environments per step, sigma_m = 0.05; SSWM 100,000 fixations, gradient descent 10,000
-  steps at 0.25. K = 24 (2 runs each), 48 and 96 (1 each). Compared at matched relative progress p'. Figure: `results/figures/quick_d1.png`; numbers
-  `quick_d1.json`.
-- **Result:** all runs trained: log F at the end, SSWM / gradient descent: -0.19 / -0.20 (K = 24), -0.43 / -0.46 (48), -0.58 / -0.61 (96); 13, 20 and
-  29 minutes per SSWM run. At K = 24, p' = 0.9: TF correlation between methods 0.85 against 0.96 between two SSWM seeds, CKA 0.84 against 0.90; at the end 0.82 / 0.80
-  against 0.95 / 0.94; output difference on new signals 0.97 against 0.56 tau_g, weight distance 22 against 14. No difference up to p' = 0.5.
-- **Limits:** one K has a within-method baseline, two SSWM seeds. Two gradient descent repeats are almost identical (a 1% perturbation is not enough),
-  so they give no spread. The comparison also mixes method with step size.
-
-## D2 quick pilot: capacity
-
-- **Setup:** full network, Adam (mode 1: 0.01, 3,000 steps; mode 3: 0.001, 6,000), one realization, delta/tau = 2; mode 2 from pilot 13. A run that reaches
-  log F = -0.5 stops, so its value is not how far it could go. Figure: `results/figures/quick_d2.png` (hollow = stopped when fit).
-- **Result** (largest K fit, next K not fit): gamma = 0.5: mode 1 between 4 and 8 (-0.519 at 8), mode 2 between 8 and 16, mode 3 between 256 and 384 (-0.502 at
-  384, just short); gamma = 1: mode 1 between 2 and 4, mode 2 between 4 and 8, mode 3 between 128 and 256. Ordering mode 1 <= mode 2 << mode 3, and capacity falls with
-  gamma. Formula (k + 1 = 3 regulators per output, n_eff = 211, kappa_eff about 1.6 and 3.0): about 8 and 4.5 for modes 1-2, about 570 and 320 for mode 3. Mode 3 is
-  measured below the formula; unfit runs had not converged.
-
-## D3 quick pilot: is the noise effect repeatable?
-
-- **Setup:** pilot 16's settings (D1 network, mode 3, delta/tau = 16, gamma = 1, large fast noise) at two more seeds (targets, signals and noise draws). Figure:
-  `results/figures/pilot16_seeds.png`.
-- **Result** (noisy minus noise-free log F; three seeds):
-
-  | K | largest lead | at step | at step 6,000 |
-  | --- | --- | --- | --- |
-  | 16 | +7.7, +8.2, +8.1 | 600, 600, 700 | -0.6, -1.9, -2.4 |
-  | 24 | +3.8, +5.3, +4.1 | 1,100, 1,200, 1,400 | -2.1, -3.2, -3.1 |
-
-  In all six runs, noise first helps and then holds the network back; one or two transcription and one or two activity levels stay above 1 at the end, the rest decay. The log F of the
-  noisy averages without spread is 12-25 lower at the end than the noisy log F, so the lead is carried by spread (hedging), at least by this measure.
-- **Limits:** effective sample size of the evaluation about 0.4-1% of 2,048 (a median of about 8-22 draws), so values are uncertain; the runs had not converged; D3 was
-  to use the full network.
+Running record of the runs and what they showed, in order. This file covers the teacher design (`docs/SPEC.md`), from
+its first pilots on 2026-11-25 to the runs behind the presentation figures (`results/figures/pres_*.png`). The pilots
+of the earlier design are in `docs/PILOT_LOG_v1.md`. Later entries correct earlier ones where stated.
+
+## To do
+
+- **Shared OneDrive folder.** Raw runs and trained networks are not in git (`runs/`, about 1.1 GB). Create the shared
+  folder before collaborators need them (SPEC section 11).
+- Robert: say when collaborators have joined, so that changes go through pull requests again (CLAUDE.md, Git).
+- Optional: the mini-batch version of the D1 figure has one teacher; two more would take about 3 hours of CPU.
 
 # Teacher design pilots, 2026-11-25
 
-Pilots of a new design discussed with Robert on 2026-11-25. **Nothing here is in SPEC.md or DECISIONS.md yet**; Robert decides
-after seeing these results. Code: `scripts/pilot_teacher.py`; results: `results/summaries/pilot_teacher_*.json`. One seed unless
-stated. All work is uncommitted on the branch `base-network`.
+Pilots of the design discussed with Robert on 2026-11-25, which became the specification (`docs/SPEC.md`) on 2026-11-30.
+Code: `scripts/pilot_teacher.py`; results: `results/summaries/pilot_teacher_*.json`. One seed unless stated.
 
 ## The design being piloted
 
@@ -849,3 +437,385 @@ stated. All work is uncommitted on the branch `base-network`.
 - **Where the files are:** the raw D1 runs (one JSON per tag with full weight matrices, 137 MB in all) were moved from
   `results/summaries/` to `runs/pilot_teacher/d1/`, which is not committed; `scripts/pilot_teacher.py d1` now writes there.
   The pair values derived from them stay in `results/summaries/pilot_teacher_d1_pairs.json`.
+
+### Third night: follow-up checks of D1, D2 and D3 (2026-11-26/27)
+
+Robert asked for further useful simulations while he was away. Seven checks, each aimed at a limit or open point listed
+above. Queue scripts and their logs: `runs/pilot_teacher/night3/` (not committed). Analysis: `scripts/pilot_followup.py` ->
+`results/summaries/pilot_teacher_followup.json`; figure: `scripts/make_followup_figure.py` ->
+`results/figures/pilot_followup.png`. New options of `scripts/pilot_teacher.py`: `--group` (signals per correlated group,
+default 5) and `--sigma_m` (SSWM mutation size, default 0.05); defaults reproduce all earlier runs. 131 new runs, none failed.
+
+**D1, third teacher** (seed 300, tags `z_*`; 20 runs: K = 24 and 96, per method 3 starts and 2 extra repeats of start 0).
+Weight correlation between two final networks, and difference of outputs on 256 new signals (tau_g), mean over pairs:
+
+  | pair | K = 24: weights | K = 24: outputs | K = 96: weights | K = 96: outputs |
+  | --- | --- | --- | --- | --- |
+  | gradient descent, same start | 1.00 (3) | 0.11 | 1.00 (3) | 0.10 |
+  | gradient descent, different starts | 0.84 (7) | 2.12 | 0.91 (7) | 0.63 |
+  | SSWM, same start | 0.68 (3) | 3.46 | 0.68 (3) | 1.08 |
+  | SSWM, different starts | 0.56 (7) | 3.97 | 0.64 (7) | 1.07 |
+  | between methods, same start | 0.73 (11) | 3.36 | 0.75 (11) | 1.20 |
+  | between methods, different starts | 0.65 (14) | 3.74 | 0.72 (14) | 1.22 |
+
+- **Result:** the same ordering as on teachers 100 and 200. All 20 runs reached training log F -0.3. Held-out log F at K = 96:
+  gradient descent -0.63, SSWM -0.60; sum of |W|: gradient descent 508 to 620, SSWM 860 to 970.
+
+**D1, SSWM mutation size.** Question: SSWM runs from one start end in different networks (weight correlation 0.6) while
+gradient descent runs do not (1.00). Is that spread a property of SSWM as such, or of the mutation size 0.05 (standard
+deviation of one mutation; the only size used so far)? Runs: sizes 0.1, 0.025, 0.0125, 0.00625, 0.003125 on teacher 100 with
+K = 24 (start 0 three times, start 1 once; at 0.003125 start 0 twice); sizes 0.025, 0.0125, 0.00625 with K = 96 (start 0 three
+times, start 1 once; at 0.00625 start 0 twice and start 1 once); size 0.0125 on teachers 200 and 300 with K = 24 (start 0
+three times, start 1 once). 37 runs, all reached training log F -0.3. Tags `ms*`, `ms96_*`, `yms*`, `zms*`. "vs GD" pairs an
+SSWM run with the gradient descent runs of the earlier nights. Mean weight correlation (pairs):
+
+  | teacher, K | size | steps | sum of abs(W) | two SSWM runs, same start | two SSWM runs, different starts | SSWM vs GD, same start | SSWM vs GD, different starts | output difference, two SSWM runs same start (tau_g) |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 100, 24 | 0.1 | 115,000 | 1230 | 0.45 (3) | 0.50 (3) | 0.62 (10) | 0.60 (10) | 5.24 |
+  | 100, 24 | 0.05 | 89,200 | 995 | 0.58 (3) | 0.60 (7) | 0.74 (11) | 0.68 (14) | 3.64 |
+  | 100, 24 | 0.025 | 84,000 | 828 | 0.81 (3) | 0.69 (3) | 0.84 (10) | 0.74 (10) | 2.84 |
+  | 100, 24 | 0.0125 | 116,500 | 742 | 0.91 (3) | 0.79 (3) | 0.91 (10) | 0.79 (10) | 2.16 |
+  | 100, 24 | 0.00625 | 187,500 | 695 | 0.97 (3) | 0.83 (3) | 0.96 (10) | 0.82 (10) | 1.51 |
+  | 100, 24 | 0.003125 | 332,000 | 671 | 0.98 (1) | - | 0.98 (6) | 0.84 (4) | 1.16 |
+  | 100, 24 | gradient descent | 12,000 | 635 | 1.00 (3) | 0.84 (7) | | | 0.16 |
+  | 100, 96 | 0.05 | 187,000 | 803 | 0.61 (4) | 0.56 (24) | 0.69 (16) | 0.66 (48) | 1.12 |
+  | 100, 96 | 0.025 | 161,000 | 694 | 0.65 (3) | 0.58 (3) | 0.74 (11) | 0.71 (21) | 0.80 |
+  | 100, 96 | 0.0125 | 191,000 | 643 | 0.70 (3) | 0.61 (3) | 0.77 (11) | 0.69 (21) | 0.71 |
+  | 100, 96 | 0.00625 | 258,000 | 574 | 0.89 (1) | 0.69 (2) | 0.87 (8) | 0.76 (16) | 0.54 |
+  | 100, 96 | gradient descent | 16,000 to 119,000 | 494 | 1.00 (4) | 0.85 (24) | | | 0.18 |
+  | 200, 24 | 0.05 | 126,800 | 984 | 0.57 (3) | 0.48 (7) | 0.68 (11) | 0.60 (14) | 4.53 |
+  | 200, 24 | 0.0125 | 135,000 | 709 | 0.90 (3) | 0.70 (3) | 0.88 (10) | 0.75 (10) | 1.97 |
+  | 300, 24 | 0.05 | 85,600 | 970 | 0.68 (3) | 0.56 (7) | 0.73 (11) | 0.65 (14) | 3.46 |
+  | 300, 24 | 0.0125 | 110,500 | 717 | 0.92 (3) | 0.78 (3) | 0.92 (10) | 0.78 (10) | 1.86 |
+
+- **Result:** the spread of SSWM is set by the mutation size. As mutations shrink, two SSWM runs from one start end in the
+  same network (0.45 -> 0.98 over a 32-fold range of sizes), an SSWM run ends in the network that gradient descent reaches
+  from that start (0.62 -> 0.98), SSWM runs from different starts become as similar as gradient descent runs from
+  different starts (0.50 -> 0.83, against 0.84), and the excess total weight disappears (1230 -> 671, against 635). The same
+  on three teachers. With 96 environments the approach is slower (0.61 -> 0.89 between sizes 0.05 and 0.00625).
+- **Cost:** the number of steps to reach log F -0.3 is nearly flat from 0.1 to 0.0125 (84,000 to 116,500) and then about
+  doubles per halving of the size. Size 0.0125 costs 1.3 times the steps of 0.05 at K = 24 and gives 0.91 instead of 0.58.
+- **Reading:** at size 0.05 SSWM is a noisy version of the path that gradient descent takes, not a different search. What
+  separates the two methods in this setting is the randomness of which mutation fixes, and it accumulates along the run
+  (more steps, as with 96 environments, more spread). The D1 statement "the endpoint of gradient descent is set by its start,
+  that of SSWM mostly by chance" holds at size 0.05 and stops holding below about 0.0125.
+- **Limits:** one pair only at the smallest size of each K; runs stop at training log F -0.3; small network; no size below
+  0.00625 at K = 96.
+
+**D2, group size** (c = 0.7, alpha = 1, noise-free students, 5 seeds; tags `grp2_<seed>`, `grp10_<seed>`; group 5 is the main
+grid). The pooled reference predicts that more signals in a group leave more to pool. log F, mean ± sd over 5 seeds:
+
+  | signals per group | dense - sparse, students | pooled - single-signal reference | dense student - pooled reference | sparse student - single-signal reference |
+  | --- | --- | --- | --- | --- |
+  | 2 | +3.24 ± 1.36 | +5.04 ± 1.27 | -0.36 ± 1.27 | +1.44 ± 1.65 |
+  | 5 | +7.73 ± 1.75 | +12.04 ± 2.96 | -0.48 ± 1.35 | +3.83 ± 2.46 |
+  | 10 | +10.71 ± 2.85 | +16.25 ± 3.49 | -0.57 ± 0.57 | +4.97 ± 2.14 |
+
+- **Result:** the dense advantage grows with the group size in every seed, as predicted. The dense student sits within
+  about 0.5 of the pooled reference at every group size; the sparse student beats the single-signal reference by more as
+  groups grow, which is why the simulated advantage is about two thirds of the one between references.
+- With evolvable noise (seeds 100 and 200): gain, sparse / dense = 12.0 / 10.0 and 6.5 / 5.9 (group 2), 11.3 / 8.0 and 8.0 / 5.1
+  (group 5), 11.6 / 7.5 and 7.1 / 4.9 (group 10): the dense wiring gains less, and the difference grows from 2 to 5 signals.
+
+**D3, gain against the correlation** (alpha = 1; evolvable noise now also at c = 0.35 and 0.9, 5 seeds, both wirings; tags `c`
+to `g`). Gain = log F with evolvable noise - noise-free, same seed; mean ± sd over 5 seeds; prediction = bet-hedging from
+the teacher alone (single-signal mismatch for sparse, pooled mismatch for dense):
+
+  | c | gain sparse: simulated | predicted | gain dense: simulated | predicted | sparse gain - dense gain: simulated | predicted | dense - sparse, noise-free | dense - sparse, with noise |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 0 | 10.64 ± 3.24 | 11.27 | 11.08 ± 3.32 | 11.27 | -0.44 ± 0.37 | 0.00 | -0.53 ± 0.14 | -0.09 ± 0.32 |
+  | 0.35 | 11.06 ± 3.37 | 12.10 | 10.61 ± 3.14 | 10.23 | +0.45 ± 0.53 | +1.87 | +1.74 ± 0.73 | +1.28 ± 0.38 |
+  | 0.7 | 11.37 ± 3.84 | 12.90 | 8.10 ± 2.73 | 6.68 | +3.26 ± 1.24 | +6.22 | +7.73 ± 1.75 | +4.46 ± 0.62 |
+  | 0.9 | 11.25 ± 3.83 | 13.45 | 5.78 ± 2.05 | 3.83 | +5.46 ± 1.93 | +9.62 | +13.20 ± 2.88 | +7.73 ± 1.08 |
+
+- **Result:** the sparse wiring gains about the same at every c; the dense wiring gains less the more it can pool. The
+  difference grows with c in the mean and is positive in all 10 runs at c = 0.7 and 0.9 (4 of 5 at c = 0.35). Over the 40
+  runs simulated and predicted gain correlate at 0.94 (root-mean-square difference 1.8); over the 20 seed pairs the
+  simulated and predicted difference correlate at 0.96, with the simulated one about half the predicted.
+- Noise closes part of the gap between the wirings but not all of it: with evolvable noise the dense wiring is still ahead
+  by 4.5 (c = 0.7) and 7.7 (c = 0.9). Hedging does not replace pooling.
+
+**D2/D3, three times longer training** (12,000 steps instead of 4,000; seeds 100 and 200; tags `L100`, `L200`).
+
+  | seed | c | alpha | sparse | dense | dense - sparse | gain sparse | gain dense |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 100 | 0 | 0 | -0.24 -> -0.14 | -0.36 -> -0.09 | -0.12 -> +0.05 | | |
+  | 100 | 0.7 | 0 | -0.26 -> -0.19 | -0.34 -> -0.10 | -0.08 -> +0.09 | | |
+  | 100 | 0 | 1 | -30.84 -> -30.88 | -31.24 -> -30.85 | -0.41 -> +0.02 | 10.88 -> 10.84 | 11.35 -> 11.33 |
+  | 100 | 0.7 | 1 | -31.15 -> -30.84 | -22.71 -> -22.63 | +8.44 -> +8.21 | 11.26 -> 11.16 | 7.98 -> 8.53 |
+  | 200 | 0 | 0 | -0.07 -> -0.03 | -0.32 -> -0.08 | -0.25 -> -0.05 | | |
+  | 200 | 0.7 | 0 | -0.12 -> -0.08 | -0.31 -> -0.07 | -0.19 -> +0.01 | | |
+  | 200 | 0 | 1 | -23.24 -> -23.16 | -23.76 -> -23.55 | -0.52 -> -0.39 | 6.28 -> 6.23 | 6.56 -> 6.68 |
+  | 200 | 0.7 | 1 | -24.62 -> -24.23 | -17.67 -> -17.23 | +6.96 -> +7.00 | 7.99 -> 7.71 | 5.06 -> 5.17 |
+
+- **Result:** every headline number is unchanged within 0.6: the dense advantage under noisy correlated signals, and all
+  gains from noise. With exact sensing both students move closer to 0 (-0.03 to -0.19 from -0.07 to -0.36).
+- **One earlier statement changes:** "without correlation or without sensing noise the dense wiring is slightly behind
+  (0.1 to 0.8)" was mostly the dense student being less converged after 4,000 steps. After 12,000 the difference is
+  -0.05 to +0.09 with exact sensing and +0.02 and -0.39 at c = 0, alpha = 1.
+
+**D3, 64 noise draws per training step** where the simulated gain fell short of the prediction (seed 100, sparse; tags
+`s64a2`, `s64t05`). Gain with the final evaluation on 256 noise draws (in brackets: on 2,048 draws):
+
+  | setting | predicted | 16 draws in training | 64 draws in training |
+  | --- | --- | --- | --- |
+  | alpha = 2, tau^2 = 1.5, c = 0 | 18.9 | 15.1 (16.0) | 15.6 (17.4) |
+  | alpha = 1, tau^2 = 0.5, c = 0 | 55.6 | 41.3 (45.2) | 43.2 (48.6) |
+  | alpha = 1, tau^2 = 1.5, c = 0.7 (earlier check) | 13.3 | 11.3 (11.7) | 12.1 (12.9) |
+
+- **Result:** more draws in training and in the evaluation each recover a part; together they close 50 to 80% of
+  the shortfall (to 8% below the prediction at alpha = 2, 13% at tau^2 = 0.5). The estimator accounts for half or more of the
+  shortfall; the rest is not explained here (noise can only enter through sensors and promoters; saturating nodes).
+
+**What these checks change in the summary above.**
+- D1: confirmed on a third teacher. New: the difference between the methods at mutation size 0.05 is the randomness of
+  SSWM's path, and it vanishes as mutations shrink. The hypothesis and the choice of mutation size for D1 need Robert's
+  decision (a dose-response in the mutation size is now a sharper statement than a comparison at one size).
+- D2: robust to group size (with the predicted dose-response) and to training length. Drop "dense slightly behind without
+  correlation or noise".
+- D3: the version of the second hypothesis that the data support ("the sparse wiring gains more from noise when signals
+  are correlated") now has a dose-response in c, predicted from the teacher alone. Gains are robust to training length.
+  The shortfall against theory at strong noise and tight tolerance is half or more an estimator effect.
+
+### Runs for the presentation figures (2026-11-27 to 29)
+
+Robert fixed the layout of the presentation figures on 2026-11-28 (D1 with 96 training environments; trajectories from a
+shared start for D2 and D3). Scripts: `scripts/pilot_d1_batch.py`, `scripts/pilot_d1_talk.py`,
+`scripts/pilot_shared_start.py`, `scripts/make_pres_figures.py` (figures `results/figures/pres_*.png`). Queue scripts and
+logs: `runs/pilot_teacher/batch/`, `runs/pilot_teacher/talk/`.
+
+**Changes to `scripts/pilot_teacher.py`** (defaults reproduce the earlier runs exactly):
+- D1: `--batch` (environments per step; SSWM default all, gradient descent default 16), `--brep` (stream of the subsets, so
+  that SSWM on subsets sees the subsets of the gradient descent run with the same start and stream), `--log_every`; the
+  results also store the sensor weights and activity biases.
+- D2/D3: `--dense_start sparse` (the dense student starts from exactly the sparse student's start: same weights on the
+  E. coli edges, zero on all other edges); `--fine` (trajectory: evaluation every 10 steps to step 100, every 50 to 1,000,
+  every 100 after; per evaluation the log F, the log F with noise switched off, the summed weight on E. coli and on other
+  edges and the noise level of every regulator; and the log F of every training mini-batch);
+  `--paired` (every run of a (c, alpha) trains on the same sequence of environments; without it the environment stream
+  continues from the previous run of the process); `--ckpt_every` (save the training state every so many steps and continue
+  from it; a continued run is bit-identical to an uninterrupted one, checked on a sparse run killed at step 150 of 300).
+- Why `--ckpt_every`: from 2026-11-28 15:00 (the virtual machine resumed from sleep at that time) GPU runs froze three times
+  within 25 minutes of GPU time (process at 100% CPU, GPU idle, no error; not caused by the training code or by
+  `nvidia-smi`). The queue script kills a run that is silent for 2 minutes and restarts it. After the restart at 21:51 no
+  further freeze occurred.
+
+**D1, {gradient descent, SSWM} x {all environments, random 16 per step}** (teacher seed 100; `pilot_d1_batch.py`). Runs
+stop at training log F -0.3 (SSWM on subsets: cap 600,000 steps at mutation size 0.05, 800,000 at 0.0125).
+
+  | K | cell | runs | reached -0.3 | steps | final training log F | sum of absolute weights |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 24 | gradient descent, all | 3 | 3 | 12,000 | -0.28 | 634 |
+  | 24 | gradient descent, 16 | 5 | 5 | 12,000 | -0.29 | 635 |
+  | 24 | SSWM 0.05, all | 5 | 5 | 89,000 | -0.30 | 995 |
+  | 24 | SSWM 0.05, 16 | 5 | 5 | 324,000 | -0.29 | 1,527 |
+  | 24 | SSWM 0.0125, all | 4 | 4 | 117,000 | -0.30 | 742 |
+  | 24 | SSWM 0.0125, 16 | 5 | 5 | 258,000 | -0.30 | 782 |
+  | 96 | gradient descent, all | 3 | 3 | 72,000 | -0.29 | 495 |
+  | 96 | gradient descent, 16 | 8 | 7 | 57,000 | -0.30 | 494 |
+  | 96 | SSWM 0.05, all | 8 | 8 | 187,000 | -0.30 | 803 |
+  | 96 | SSWM 0.05, 16 | 5 | 0 | 598,000 (cap) | -3.01 | 2,681 |
+  | 96 | SSWM 0.0125, all | 4 | 4 | 191,000 | -0.30 | 643 |
+  | 96 | SSWM 0.0125, 16 | 5 | 0 | 798,000 (cap) | -0.85 | 860 |
+
+- Gradient descent ends at the same network with 16 or all environments per step (weight correlation 1.00 at K = 24 and 96).
+- SSWM on subsets is slower and carries more weight; with 16 of 96 it does not reach -0.3 within the cap (still improving
+  slowly: -3.5 at 300,000 steps, -2.8 at 600,000 at mutation size 0.05). Interpretation: each step selects among 256
+  candidates on a noisy subset, so the fixed mutations overfit the current subset and later ones compensate. Smaller
+  mutations reduce this (K = 24, size 0.0125: reaches -0.3 and ends at gradient descent's network, 0.92).
+- Whether SSWM sees the same subsets as the gradient descent run it is compared with makes no difference (K = 96:
+  0.88 against 0.87 at size 0.0125, 0.70 against 0.70 at size 0.05).
+- The K = 96 subset runs did not reach -0.3, so their weight correlations are not at equal fitness with the other cells.
+
+**D1 at 96 environments, for the figure** (`pilot_d1_talk.py`; teachers 100, 200, 300 for the pairs, teacher 100 for the
+mutation size). Weight correlation of two final networks / output difference on 256 new signals in tau_g:
+
+  | kind of pair | pairs | weight correlation | output difference |
+  | --- | --- | --- | --- |
+  | gradient descent, same start | 10 | 1.00 | 0.16 |
+  | gradient descent, different starts | 38 | 0.86 | 0.87 |
+  | SSWM vs gradient descent, same start | 38 | 0.72 | 1.11 |
+  | SSWM vs gradient descent, different starts | 76 | 0.66 | 1.14 |
+  | SSWM, same start | 10 | 0.62 | 1.04 |
+  | SSWM, different starts | 38 | 0.55 | 1.11 |
+  | gradient descent vs teacher (18 runs) | | 0.74 | 1.17 |
+  | SSWM vs teacher (18 runs) | | 0.56 | 1.14 |
+
+  Two runs did not reach -0.3 and are included (seed 100 gradient descent start 1: -0.36; seed 200 SSWM start 2: -0.51).
+
+  | mutation size | runs | steps | sum of absolute weights | two SSWM runs, same start | SSWM vs gradient descent, same start | SSWM vs teacher |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 0.1 | 4 | 488,500 | 1,056 | 0.47 (3) | 0.64 (11) | 0.54 |
+  | 0.05 | 8 | 187,000 | 803 | 0.61 (4) | 0.69 (16) | 0.58 |
+  | 0.025 | 4 | 161,000 | 694 | 0.65 (3) | 0.74 (11) | 0.63 |
+  | 0.0125 | 4 | 191,000 | 643 | 0.70 (3) | 0.77 (11) | 0.61 |
+  | 0.00625 | 4 | 261,000 | 570 | 0.87 (3) | 0.87 (11) | 0.68 |
+  | 0.003125 | 3 | 442,000 | 541 | 0.98 (1) | 0.93 (8) | 0.72 |
+  | gradient descent | | | 494 | 1.00 (4) | | 0.75 |
+
+- New: gradient descent networks are closer to the teacher's weights than SSWM networks (0.74 against 0.56), but equally
+  far from the teacher's outputs on new signals (1.17, 1.14 tau_g).
+- Long trajectories (start 0; tags `tr_gd96`, `tr_sswm96`, target -0.05): gradient descent reached -0.05 at 487,000 steps
+  (new environments -0.16); SSWM ended at its cap of 2,000,000 steps at -0.103 (new environments -0.24). The figure shows
+  both up to training log F -0.105 (gradient descent: 292,500 steps; SSWM: 1,877,000).
+
+**D2/D3, dense student from the sparse student's start** (tags `c2`..`g2`, seeds 100 to 500; `pilot_shared_start.py`).
+- Final log F of the dense student, new start minus old start: +0.11 ± 0.15 without evolvable noise (50 runs), +0.09 ± 0.15
+  with (50 runs). No conclusion changes. Predicted against simulated gain from noise over the 80 runs with noisy sensing
+  (both wirings): correlation 0.96.
+- D2, dense minus sparse (mean ± sd over 5 seeds; old start in brackets): c 0, alpha 1: -0.47 ± 0.15 (-0.53); c 0.35,
+  alpha 1: +1.87 ± 0.56 (+1.74); c 0.7, alpha 0.5 / 1 / 2: +3.85 ± 0.80 (+3.82) / +7.79 ± 1.73 (+7.73) / +7.77 ± 2.28
+  (+7.59); c 0.9, alpha 1: +13.44 ± 2.88 (+13.20).
+- D3, gain from evolvable noise at alpha = 1, sparse / dense (old dense start in brackets): c 0: 10.64 / 11.03 (11.08);
+  c 0.35: 11.06 / 10.51 (10.61); c 0.7: 11.37 / 8.21 (8.10); c 0.9: 11.25 / 5.67 (5.78). Sparse minus dense: -0.39 ± 0.35,
+  +0.55 ± 0.31, +3.16 ± 1.13, +5.58 ± 1.80.
+
+**Trajectories** (seed 100, tag `tj100`, all four runs of a condition from the same start and on the same environments).
+- D2 (c 0.7, alpha 1): the two wirings start at log F -105.0; the dense student separates after about step 100 and ends at
+  -22.9 against -31.2. With c = 0 they end together (-31.1, -30.8).
+- D3, noisy sensing (c 0.7, alpha 1): both wirings turn noise on between steps 30 and 100. The dense student peaks at about
+  30 regulators with sensing (activity) noise above 0.3 and about 70 with expression (promoter) noise above 0.3 around
+  step 150 to 200, and ends with 9 and 18; the sparse student stays near 7 to 9 and ends with 7 and 2. Final log F with the
+  noise switched off: sparse -33.7 against -20.1 with it, dense -23.4 against -14.6.
+- D3, exact sensing (c 0.7, alpha 0): the dense student uses noise only transiently (30 regulators with sensing noise and
+  52 with expression noise above 0.3 at step 150, when it is ahead of its noise-free version by 4.8 in log F; no sensing
+  noise above 0.3 after step 600, no expression noise after step 1,800). The sparse student, which learns faster, shows
+  almost none (at most 2 and 6 regulators, none after step 150; never more than 0.3 ahead in log F).
+- The median of the 248 stored sensing-noise values stays at the starting value 0.1 in the runs with noisy sensing. This
+  is not an effect of training: sensing noise acts only on the 130 sensing regulators (`regulators_forward` ignores it on
+  the other 118), so those 118 values never move from 0.1.
+- Second seed (200, tag `tj200`, alpha 1, c 0.7 and 0): the same pattern. c 0.7: dense ends at -17.6 against -24.6 without
+  evolvable noise; with it, the dense student peaks at 32 regulators with sensing noise and 66 with expression noise above
+  0.3 and ends with 7 and 14, the sparse student peaks at 9 and 8 and ends with 8 and 2.
+- The GPU queue (131 runs) finished on 2026-11-29 at 06:06.
+
+**D1 figure versions by environments per step (2026-11-29).** The D1 figure compares gradient descent on a random 16 of the
+96 environments per step with SSWM on all 96. Robert asked for versions in which both methods see the same number per step.
+`scripts/pilot_d1_talk.py` now defines the versions (`VERSIONS`) and `scripts/make_pres_figures.py d1` draws each one whose
+runs exist (header line on each figure: what each method uses per step, and the fitness at which networks are compared).
+- "mixed" (`pres_d1_1.png`, `pres_d1_2.png`): as before.
+- "all" (`pres_d1_all_*.png`): both on all 96. New runs: gradient descent on all 96 for teachers 200 and 300 (starts 0 to 2;
+  tags `gdall_y`, `gdall_z`), teacher 100 starts 3 and 4 (`gdall_x_i34`; starts 0 to 2 are `bx_gdfull96`), and one long run
+  to training log F -0.105 (`tr_gdall96`). Gradient descent on all environments has no randomness, so there are no pairs of
+  runs from the same start.
+- **To do, shelved by Robert:** "minibatch" (both on 16; compared at training log F -3.3, the level all SSWM runs on 16
+  environments at mutation size 0.05 reach) and "minibatch_small" (SSWM size 0.0125 at the end of its 800,000 steps, gradient
+  descent stopped at -0.85). The runs are listed in `runs/pilot_teacher/versions/queue.sh`; they were started and stopped
+  after 8 minutes, and nothing of them was kept.
+- Result of version "all" (3 teachers; 11 gradient descent and 18 SSWM networks, all at training log F -0.28 to -0.30
+  except the one SSWM run at -0.51). Weight correlation / output difference in tau_g, version "mixed" in brackets:
+  gradient descent, different starts 0.86 / 0.91 (0.86 / 0.87); SSWM vs gradient descent, same start 0.72 / 1.08
+  (0.72 / 1.11); different starts 0.66 / 1.12 (0.66 / 1.14); gradient descent vs teacher 0.73 / 1.16 (0.74 / 1.17). The
+  SSWM rows are the same runs in both versions. Mutation size, SSWM vs gradient descent from the same start: 0.64, 0.71,
+  0.74, 0.76, 0.86, 0.92 from size 0.1 down to 0.003125 (mixed: 0.64, 0.69, 0.74, 0.77, 0.87, 0.93). Long gradient descent
+  run on all 96: training log F -0.105 at step 324,500 (on 16 per step: 292,500), new environments -0.38 (-0.32).
+
+**How much noise each wiring uses (2026-11-29; final networks with evolvable noise, alpha = 1).**
+- Output genes: no output gene ends with promoter noise above 0.3 in any run (median 0.002, largest 0.03 to 0.06); a few
+  reach about 1 to 1.7 around step 100 and decay. The noise that is kept sits in the regulators.
+- Regulators (5 seeds; sparse c..g, dense c2..g2), number with noise s.d. above 0.3: sensing, sparse 5.4 to 6.4, dense 6.2
+  to 10.4; expression, sparse 2.0 to 2.6, dense 13.4 to 15.8, with no trend of the sparse counts in c.
+- Output side (from the saved networks, 256 environments x 128 draws): summed variance of the outputs caused by the noise,
+  in units of tau^2, mean ± sd over seeds: c 0.35: sparse 37.3 ± 18.4, dense 37.4 ± 14.7 (5 seeds); c 0.9: sparse
+  37.0 ± 16.6, dense 19.3 ± 6.0 (5 seeds); c 0 and 0.7 only on seeds 100 and 200 for the sparse student: c 0: 25.9 / 16.8
+  against dense 34.8 / 18.0; c 0.7: 30.3 / 15.6 against dense 31.7 / 13.3. Directions of the noise covariance above
+  tau^2: sparse 3 to 5, dense 2 to 4, one fewer in the dense student at c 0.7 and 0.9 in every seed.
+- Reading: the dense student gains less from noise at c >= 0.7 (ratio of gains per seed 0.72 ± 0.05 at c 0.7, 0.50 ± 0.04
+  at c 0.9; 1.04 ± 0.03 at c 0) but does not use fewer noisy regulators, and its output noise is clearly smaller only at
+  c 0.9. "Dense networks gain less from noise" is supported; "use less noise" only at c 0.9.
+
+**Step-size check for the speed of the two wirings (2026-11-29; tag `slow100`).** Sparse student trained with the dense
+student's weight step size (Adam 0.001 instead of 0.01), exact sensing, c 0.7, seed 100, same start and environments as
+`tj100`. Loss (-log F) on 256 new environments:
+
+  | step | sparse 0.01 | sparse 0.001 | dense 0.001 |
+  | --- | --- | --- | --- |
+  | 100 | 5.5 | 82.6 | 21.8 |
+  | 500 | 0.78 | 15.6 | 3.9 |
+  | 1,000 | 0.47 | 6.3 | 1.2 |
+  | 4,000 | 0.26 | 2.05 | 0.26 |
+
+- The dense student's lag behind the sparse student in `tj100` is the step size: at the same step size the dense student is
+  the faster one, and the sparse student has not converged after 4,000 steps.
+- With evolvable noise the slow sparse student uses noise transiently, more than the dense student does: 35 regulators with
+  sensing noise and 101 with expression noise above 0.3 at step 150 (dense: 30 and 52), when it is 23.7 ahead of its own
+  noise-free version in log F (dense: 4.8); loss at step 100 69.1 against 82.6 without evolvable noise, at step 500 18.6
+  against 15.6, at the end 2.25 against 2.05 (3 and 19 regulators still noisy; not converged). The sparse student at step
+  size 0.01 shows almost none (at most 2 and 6). So transient use of noise is not a property of the wiring: it appears
+  when a network is far from its target and its weights move slowly relative to its noise parameters (noise step size
+  0.03 in every run).
+
+**Notes from the figure review (2026-11-29, evening).**
+- D1 mutation-size panel: size 0.05 had runs from five starts, the other sizes from two (starts 0 and 1), and the weight
+  correlation of SSWM with gradient descent depends on the start (size 0.05: 0.60 to 0.73 on starts 0 and 1, 0.86, 0.62
+  and 0.82 on starts 2, 3 and 4). The panel now uses only the starts run at every size (`pilot_d1_talk.py`): 0.64, 0.68,
+  0.74, 0.76, 0.86, 0.92 from size 0.1 down to 0.003125 (version "all").
+- The students do not sit on the references (alpha = 1, mean over 5 seeds, log F without evolvable noise): c 0: sparse
+  -29.0, dense -29.5, reference -31.7; c 0.7: sparse -29.7 against "each signal alone" -33.6, dense -21.9 against "pooled"
+  -21.3; c 0.9: sparse -29.2 against -34.1, dense -15.7 against -14.2. So the trained dense advantage is smaller than the
+  difference between the references (7.8 against 12.2 at c 0.7) mainly because the sparse student beats the "alone"
+  reference, not because the dense student falls short of pooling. The references feed the best estimate of the signals
+  to the teacher; that is not the best response when the response is nonlinear, so they are not upper bounds. This also
+  accounts for the direction of the misfit of the bet-hedging predictions, which are computed from the references'
+  mismatch: the sparse student has less mismatch than its reference and gains less than predicted (11.4 against 12.8), the
+  dense student slightly more and gains more (8.2 against 6.5). This replaces the earlier explanation that the dense
+  student "recovers only two thirds of the pooling advantage".
+- Outputs under the evolved noise (seed 100, c 0.7, alpha 1, 1,833 output genes): the noisiest output genes are the same in
+  both wirings (slp, yhiM, mdtE, gadF, gadA; s.d. of log expression 1.1 to 1.8 within an environment, against tau = 1.22).
+  Along the main direction of the noise the noise-free output misses the optimum across environments with s.d. 4.4 tau
+  (sparse) and the cells of one environment spread with s.d. 3.9 tau. Draft of two candidate panels for D3 (d):
+  `results/figures/draft_d3_panel_d_options.png`.
+
+**Do the dense student's new connections pool the signals of a group? (2026-11-30; `scripts/pilot_pooling_edges.py` ->
+`results/summaries/pilot_teacher_pooling_edges.json`).** Dense students from the shared start (tags c2..g2), alpha = 1, no
+evolvable noise, 5 seeds. "Pooling" = using the other sensed signals of a group to estimate a signal (not the scaling of
+each signal by 1/(1 + sigma_k^2), which both wirings do).
+- Function (as in the mechanism checks, now for the new dense runs): mean pooling coefficient over pairs of different
+  signals of one group 0.111 at c 0.7 (best pooled estimate: 0.112) and 0.000 at c 0; own-signal coefficient 0.36 against
+  0.46.
+- Weights: the 476,830 new connections are classified from the teacher's responses (a node responds to a signal if one unit
+  of it changes the node by more than 0.05): "own" (source and target respond to a common signal; 14.2%), "pooling" (no
+  common signal, but signals of one group; 7.3%), "other" (78.5%). Pooling connections: mean absolute weight 0.025 at c 0.7
+  against 0.010 at c 0; share of the new weight 8.5% against 3.8%; sign as expected for pooling in 81% of those above 0.02
+  at c 0.7 against 49% at c 0 (chance 50%). They are individually weak: seed 100, median 0.011, 3.5% above 0.1 (1,496
+  connections; at c 0: 135), largest 0.64; the E. coli edges of the same student have median 0.074, the teacher's 0.5.
+- Ablation (log F on the 256 evaluation environments; pooling coefficient):
+
+  | network | c 0.7 | | c 0 | |
+  | --- | --- | --- | --- | --- |
+  | dense student | -21.90 | 0.111 | -29.48 | 0.000 |
+  | without its pooling connections | -28.61 | 0.030 | -30.12 | -0.001 |
+  | without as many "other" new connections, the largest ones | -41.61 | 0.110 | -49.60 | -0.001 |
+  | without all new connections | -91.99 | 0.001 | -85.88 | -0.001 |
+  | sparse student | -29.69 | | -29.01 | |
+
+- Reading: removing the pooling connections removes most of the pooling (0.111 to 0.030) and 6.7 of the 7.8 units of the
+  dense advantage at c 0.7, and costs 0.6 at c 0. Removing other new connections costs much more fitness at both c (the
+  dense student also computes the basic map through new connections; 4.5 times more weight is removed) but leaves the
+  pooling coefficient unchanged, so the loss of pooling is specific to the pooling connections.
+
+**D1 mini-batch versions, and D3 panel (d) (2026-11-30, night).**
+- Version "minibatch" (`pres_d1_minibatch_*.png`; tags `lv33_*`; teacher seed 100): both methods on a random 16 of the 96
+  environments per step, every run stopped at training log F -3.3 (final values -3.30 to -3.22). Weight correlation /
+  output difference (tau): gradient descent same start 1.00 / 0.32, different starts 0.84 / 2.15; SSWM (size 0.05) vs
+  gradient descent, same start 0.70 / 3.42, different starts 0.67 / 3.48; SSWM same start 0.62 / 3.46, different starts
+  0.63 / 3.48; vs teacher: gradient descent 0.69 / 3.23, SSWM 0.61 / 3.13. Mutation size (starts 0 and 1), SSWM vs gradient
+  descent from the same start: 0.70 (0.05), 0.83 (0.025), 0.92 (0.0125), 0.96 (0.00625), 0.98 (0.003125); two SSWM runs from
+  the same start: 0.62, 0.74, 0.87, 0.92, 0.96; sum of absolute weights 2,134, 950, 685, 601, 563 (gradient descent 530);
+  steps to -3.3: 348,000, 183,000, 197,000, 307,000, 555,000 (gradient descent about 2,600). Size 0.1 did not reach -3.3
+  within 800,000 steps (ended at -7.2) and is left out.
+- Version "minibatch_small" (`pres_d1_minibatch_small_*.png`): SSWM size 0.0125 on 16 at the end of its 800,000 steps (-0.92
+  to -0.78), gradient descent on 16 stopped at -0.85 (tags `lv085_gd96_*`): SSWM vs gradient descent, same start 0.88,
+  different starts 0.81; SSWM same start 0.85; gradient descent different starts 0.87; vs teacher 0.73 and 0.71.
+- Reading: with both methods on 16 environments per step the ordering is the same as with SSWM on all environments, and
+  the convergence of SSWM to gradient descent with shrinking mutations is clearer (0.98 at the smallest size).
+- D3 panel (d) (`scripts/pilot_gene_panel.py` -> `pilot_teacher_gene_panel.json`): one output gene under the evolved noise
+  at c 0.9, alpha 1 (seed 100, tag tj100; the gene with the largest noise in the sparse network, slp; its main signal has
+  sensing error s.d. 1.96). All environments: error of the mean 1.95 (sparse) against 1.44 (dense), spread of cells 1.80
+  against 1.42, cells within tau 41% against 55%. Five seeds (sparse c..g, dense c2..g2), among output genes with noise
+  above 0.5 in the sparse network (8 to 78 genes): the dense network has the smaller error of the mean in 100% and the
+  smaller noise in 86 to 100%. At c 0.7 (seed 100): smaller error in 100%, smaller noise in 48%.
+- GPU: unavailable to WSL from about 23:55 on 2026-11-29 ("GPU access blocked by the operating system"). The dense
+  trajectory runs with the pooling ablation recorded (tag `tjp100`, `--ablate_pooling`) stopped at 1 of 4;
+  `runs/pilot_teacher/versions/gpu_resume.sh` finishes them when the GPU returns. The run that is done (c 0, no evolvable
+  noise) reproduces the `tj100` dense run exactly; loss without pooling connections 31.9 against 31.1 at the end.

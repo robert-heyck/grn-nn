@@ -11,8 +11,11 @@ Shapes: d signals, R regulators, G output nodes, N = R + G, B environments per s
 """
 
 import argparse
+import faulthandler
 import json
 import math
+import os
+import signal
 import time
 from pathlib import Path
 
@@ -21,7 +24,7 @@ import torch
 
 import grnnn.model as model
 from grnnn.fitness import log_fitness, mean_only_log_fitness, noisy_log_fitness, sigmas
-from grnnn.model import forward, make_structure
+from grnnn.model import forward, make_structure, regulators_forward
 from grnnn.network import load_network
 from grnnn.sswm import SSWM
 from grnnn.train_gd import evaluate_noisy, project
@@ -93,6 +96,33 @@ class Environments:
         return out
 
 
+def connection_classes(teacher, st_t, st_d, group, resp=0.05):
+    """Classes of the connections that the dense wiring adds to E. coli's, from the teacher's responses.
+
+    A node "responds" to a signal if one unit of it (from the all-zero signal) changes the node's value in the teacher by
+    more than resp. A connection (target node <- source regulator) is
+      "own":     source and target respond to a common signal,
+      "pooling": no common signal, but the source responds to a signal of the same group as a signal the target responds
+                 to (such a connection lets the target use another sensed signal of the group),
+      "other":   neither.
+    Args: teacher: parameters; st_t, st_d: Structures of the sparse and the dense wiring; group: group of each signal (d,).
+    Returns: dict of bool tensors (N, R): "new" (dense connections E. coli does not have), "own", "pooling", "other"
+        (these three partition "new"), and "native_pooling" (E. coli connections of the pooling kind).
+    """
+    d, R, kw = st_t.n_signals, st_t.n_reg, dict(device=st_t.sign.device, dtype=st_t.sign.dtype)
+    eye, zero = torch.eye(d, **kw), torch.zeros(1, d, **kw)
+    with torch.no_grad():
+        J = torch.cat([regulators_forward(teacher, st_t, eye) - regulators_forward(teacher, st_t, zero),
+                       forward(teacher, st_t, eye) - forward(teacher, st_t, zero)], 1)  # (d, N) response of every node
+    r = (J.abs() > resp).to(J.dtype)
+    own = (r.T @ r[:, :R]) > 0
+    same_group = (group[:, None] == group[None, :]).to(J.dtype)
+    grp = (r.T @ same_group @ r[:, :R]) > 0
+    native = st_t.mask.bool()
+    new = st_d.mask.bool() & ~native
+    return {"new": new, "own": new & own, "pooling": new & grp & ~own, "other": new & ~grp, "native_pooling": native & grp & ~own}
+
+
 def unit_lengths(teacher, st, env, n=64):
     """Squared length of the teacher's output change per unit of each signal, (d,).
 
@@ -134,7 +164,8 @@ def stage_teacher(args):
 
 
 def train_student(student, teacher, st_s, st_t, env, tau, steps, lr, seed, noise, log, S=16, batch=16, rho=3.0,
-                  sigma0=0.1, eval_n=256, eval_every=500, S_eval=256, noise_lr=None):
+                  sigma0=0.1, eval_n=256, eval_every=500, S_eval=256, noise_lr=None, eval_steps=None, traj=None,
+                  ckpt=None, ckpt_every=0, ablate=None):
     """Train a student on fresh environments by mini-batch Adam; optionally with evolvable noise.
 
     Args: student, teacher: parameter dicts; st_s, st_t: their Structures; env: Environments;
@@ -143,6 +174,17 @@ def train_student(student, teacher, st_s, st_t, env, tau, steps, lr, seed, noise
         lr; noise_lr: that step size given directly (overrides rho), so that wirings trained
         with different lr can share it; sigma0: initial noise standard deviation; log: function
         taking one text line.
+        eval_steps: optional set of steps at which to evaluate (default: every eval_every steps).
+        traj: optional dict that receives the trajectory: traj["train"] = log F of every training
+        mini-batch; traj["eval"] = one dict per evaluation with the evaluation log F, the summed
+        absolute weight on E. coli edges and on other edges, and with noise also log F with the noise
+        switched off and the noise level of every regulator (sensing and promoter).
+        ablate: optional bool tensor (N, R) of connections; with traj, every evaluation also records the log F of the
+        current network with these connections set to zero (key "ablated"; used for the pooling connections).
+        ckpt, ckpt_every: if ckpt_every > 0, the complete training state (parameters, Adam state, the two
+        random streams, history, trajectory) is written to the file ckpt every ckpt_every steps, and a
+        call that finds this file continues from it. A continued run is identical to an uninterrupted
+        one, because the random streams resume from their saved states.
     Returns: (final parameters, list of (step, evaluation mean log F), (sensed signals, optima)
         of the evaluation set).
     The step size falls to a tenth over the run (cosine), to settle the mini-batch fluctuations.
@@ -171,11 +213,57 @@ def train_student(student, teacher, st_s, st_t, env, tau, steps, lr, seed, noise
                 return evaluate_noisy(p, st_s, sensed_eval, theta_eval, tau, seed, S_eval=S_eval)
             return float(log_fitness(forward(p, st_s, sensed_eval), theta_eval, tau).mean()), 1.0
 
-    history = []
-    for step in range(steps + 1):
-        if step % eval_every == 0 or step == steps:
+    native = st_t.mask.bool() if st_t.mask.shape == st_s.mask.shape else None  # E. coli edges, to split the weight by kind of edge
+
+    def record(step, value):
+        """Append the state at an evaluation to traj["eval"] (values rounded to keep the file small)."""
+        r4 = lambda v: [round(float(x), 4) for x in v]
+        with torch.no_grad():
+            row = {"step": step, "logF": value}
+            if native is not None:
+                w = (p["W"] * st_s.mask).abs()
+                row["w_native"], row["w_new"] = float(w[native].sum()), float(w[~native].sum())
+            if noise:
+                row["noise_off"] = float(log_fitness(forward(p, st_s, sensed_eval), theta_eval, tau).mean())
+                R = st_s.n_reg
+                row["sensor_noise"], row["reg_promoter_noise"] = r4(sigmas(p["u_zeta"])), r4(sigmas(p["u_eta"][:R]))
+                out = sigmas(p["u_eta"][R:])
+                row["out_promoter_noise"] = [float(out.median()), float(torch.quantile(out, 0.9)), float(out.max())]  # median, 90%, max
+            if ablate is not None:  # the same network without the given connections (its noise unchanged)
+                q = dict(p)
+                q["W"] = p["W"] * ~ablate
+                row["ablated"] = (evaluate_noisy(q, st_s, sensed_eval, theta_eval, tau, seed, S_eval=S_eval)[0] if noise
+                                  else float(log_fitness(forward(q, st_s, sensed_eval), theta_eval, tau).mean()))
+        traj["eval"].append(row)
+
+    history, first = [], 0
+    if ckpt_every and ckpt.exists():  # continue an interrupted run from its last saved state
+        state = torch.load(ckpt, map_location=st_s.sign.device, weights_only=False)
+        with torch.no_grad():
+            for k in p:
+                p[k].copy_(state["p"][k])
+        opt.load_state_dict(state["opt"])
+        g_noise.set_state(state["g_noise"].cpu())  # generator states are byte tensors kept on the CPU
+        env.gen.set_state(state["env_gen"].cpu())
+        history, first = state["history"], state["step"]
+        if traj is not None:
+            traj.clear()
+            traj.update(state["traj"])
+        log(f"  continuing from the saved state at step {first}")
+    for step in range(first, steps + 1):
+        if ckpt_every and step % ckpt_every == 0 and step > first:
+            # state just before step `step` (before its evaluation, so a continued run repeats that evaluation);
+            # written to a temporary file first so that a kill during the write cannot leave a broken file
+            torch.save({"step": step, "p": {k: v.detach() for k, v in p.items()}, "opt": opt.state_dict(),
+                        "g_noise": g_noise.get_state(), "env_gen": env.gen.get_state(), "history": history, "traj": traj},
+                       str(ckpt) + ".tmp")
+            os.replace(str(ckpt) + ".tmp", ckpt)
+            print(f"  saved state at step {step}", flush=True)  # also tells a watchdog that the run is alive
+        if (step in eval_steps or step == steps) if eval_steps is not None else (step % eval_every == 0 or step == steps):
             value, ess = evaluate()
             history.append((step, value))
+            if traj is not None:
+                record(step, value)
             extra = ""
             if noise:
                 R = st_s.n_reg
@@ -195,6 +283,8 @@ def train_student(student, teacher, st_s, st_t, env, tau, steps, lr, seed, noise
             log_f, _ = noisy_log_fitness(p, st_s, sensed, theta, tau, *z)
         else:
             log_f = log_fitness(forward(p, st_s, sensed), theta, tau)
+        if traj is not None:
+            traj["train"].append(round(float(log_f.mean()), 4))  # log F on this step's 16 new environments, before the update
         opt.zero_grad(set_to_none=True)
         (-log_f.mean()).backward()
         opt.step()
@@ -209,6 +299,7 @@ def train_student(student, teacher, st_s, st_t, env, tau, steps, lr, seed, noise
 def stage_d23(args):
     """D2 and D3 pilot: one run per (wiring, c, alpha, noise) on the full network."""
     dev = "cuda" if torch.cuda.is_available() else "cpu"
+    faulthandler.register(signal.SIGUSR1)  # `kill -USR1 <pid>` prints where the process is (to find a frozen GPU call)
     net = load_network(ROOT / "data/processed")
     st_t = make_structure(net, 2, device=dev)
     structures = {"sparse": st_t, "dense": make_structure(net, 3, device=dev)}
@@ -233,9 +324,34 @@ def stage_d23(args):
                     st_s = structures[wiring]
                     t0 = time.time()
                     log(f"{key} (tau^2 {args.tau2}, {args.steps} steps)")
+                    start = make_student(st_s, args.seed + 10)
+                    if wiring == "dense" and args.dense_start == "sparse":
+                        # the dense student starts from exactly the sparse student's start: the same weights on the
+                        # E. coli edges (same random draw, see make_student) and zero on every other edge
+                        start["W"] = start["W"] * st_t.mask
+                    if args.paired:
+                        # restart the stream of training environments, so that every run of this (c, alpha) trains on the
+                        # same sequence of environments, whichever runs came before it in this process (without this the
+                        # stream simply continues from the previous run, so it depends on which runs were already done)
+                        env.gen.manual_seed(args.seed + 1)
+                    traj, eval_steps = None, None
+                    if args.fine:  # fine-grained trajectory: dense in time early, when most changes
+                        traj = {"train": [], "eval": []}
+                        eval_steps = set(range(0, 101, 10)) | set(range(150, 1001, 50)) | set(range(1100, args.steps + 1, 100))
+                    pdir = ROOT / "runs/pilot_teacher" / args.tag  # raw output of this tag (runs/ is not committed)
+                    pdir.mkdir(parents=True, exist_ok=True)
+                    ckpt = pdir / (key.replace("|", "_") + ".ckpt")  # saved training state, removed when the run is complete
+                    # pooling connections of the dense wiring, to record the log F without them along the trajectory
+                    ablate = connection_classes(teacher, st_t, st_s, env.group)["pooling"] if args.ablate_pooling and wiring == "dense" else None
                     final, history, (sensed_eval, theta_eval) = train_student(
-                        make_student(st_s, args.seed + 10), teacher, st_s, st_t, env, math.sqrt(args.tau2), args.steps,
-                        args.lr[wiring], args.seed, noise, log, S=args.S, noise_lr=args.noise_lr)
+                        start, teacher, st_s, st_t, env, math.sqrt(args.tau2), args.steps,
+                        args.lr[wiring], args.seed, noise, log, S=args.S, noise_lr=args.noise_lr, eval_steps=eval_steps, traj=traj,
+                        ckpt=ckpt, ckpt_every=args.ckpt_every, ablate=ablate)
+                    if traj is not None:
+                        traj_file = OUT / f"pilot_teacher_traj_{args.tag}.json"
+                        trajs = json.loads(traj_file.read_text()) if traj_file.exists() else {}
+                        trajs[key] = traj
+                        traj_file.write_text(json.dumps(trajs))
                     row = {"history": history, "final": history[-1][1], "seconds": time.time() - t0,
                            "sigma_k": env.sigma.tolist(), "remaining": env.remaining_variance().tolist()}
                     if noise:
@@ -260,12 +376,11 @@ def stage_d23(args):
                         # (d, d); off-diagonal entries within a group show pooling of correlated signals
                         row["cross_response"] = ((jt @ js.T) / (jt * jt).sum(1)[:, None]).tolist()
                     row["group"] = env.group.tolist()  # group of each signal (d,)
-                    # trained parameters, for later analysis (raw output: runs/ is not committed)
-                    pdir = ROOT / "runs/pilot_teacher" / args.tag
-                    pdir.mkdir(parents=True, exist_ok=True)
+                    # trained parameters, for later analysis
                     torch.save({k: v.cpu() for k, v in final.items()}, pdir / (key.replace("|", "_") + ".pt"))
                     results[key] = row
                     out_file.write_text(json.dumps(results))
+                    ckpt.unlink(missing_ok=True)
                     log(f"  done in {row['seconds']:.0f} s")
 
 
@@ -291,15 +406,29 @@ def stage_d1(args):
     for init in args.inits:
         start = make_student(st_s, args.seed + 10 + init)
         key = f"{args.method}|K{args.K}|init{init}" + (f"|rep{args.rep}" if args.rep else "")
+        if args.sigma_m != 0.05:
+            key += f"|sm{args.sigma_m}"  # mutation-size arm: runs with a non-default SSWM mutation size
+        # batch arm: SSWM on a random subset of environments per step, or gradient descent on all of them
+        if args.batch is not None:
+            key += "|full" if args.batch == 0 else f"|b{args.batch}"
+        if args.brep:
+            key += f"|brep{args.brep}"
+        n_batch = 16 if args.batch is None else (args.K if args.batch == 0 else args.batch)  # gradient descent mini-batch size
+        # stream of the mini-batches: one permutation of the K environments per step. The same seed is used by gradient
+        # descent and by SSWM, so both see the same subsets in the same order. For gradient descent a repeat changes
+        # this stream (as before); for SSWM a repeat changes only the mutations and --brep changes the subsets.
+        batch_seed = args.seed + init + 6 + 1000 * (args.brep if (args.method == "sswm" or args.brep) else args.rep)
         if key in results:
             continue
         t0, curve = time.time(), []
         if args.method == "sswm":
             p = {k: v.clone() for k, v in start.items()}
             # rep changes only the random mutations (or mini-batches), not the start or the environments
-            run = SSWM(p, st_s, s, theta, tau, args.seed + init + 1000 * args.rep, sigma_m=0.05)
+            sub = args.batch if args.batch else None  # None: every mutation is evaluated on all K environments
+            run = SSWM(p, st_s, s, theta, tau, args.seed + init + 1000 * args.rep, sigma_m=args.sigma_m, batch=sub,
+                       batch_gen=torch.Generator().manual_seed(batch_seed) if sub else None)
             for n in range(args.steps):
-                if n % 2000 == 0:
+                if n % (args.log_every or 2000) == 0:
                     curve.append((n, run.log_f(), fit(p, held, theta_held)))
                     print(key, curve[-1], f"{time.time() - t0:.0f}s", flush=True)
                     if args.target is not None and curve[-1][1] > args.target:
@@ -309,15 +438,15 @@ def stage_d1(args):
         else:
             p = {k: v.clone().requires_grad_(True) for k, v in start.items()}
             opt = torch.optim.SGD(list(p.values()), lr=args.gd_lr * tau**2)  # plain gradient descent; step scaled by tau^2, since the gradient scales as 1 / tau^2
-            gen = torch.Generator().manual_seed(args.seed + init + 6 + 1000 * args.rep)
+            gen = torch.Generator().manual_seed(batch_seed)
             for n in range(args.steps):
-                if n % 1000 == 0:
+                if n % (args.log_every or 1000) == 0:
                     with torch.no_grad():
                         curve.append((n, fit(p, s, theta), fit(p, held, theta_held)))
                     print(key, curve[-1], f"{time.time() - t0:.0f}s", flush=True)
                     if args.target is not None and curve[-1][1] > args.target:
                         break
-                i = torch.randperm(args.K, generator=gen)[:16]
+                i = torch.randperm(args.K, generator=gen)[:n_batch]  # with n_batch = K this is every environment
                 loss = -log_fitness(forward(p, st_s, s[i]), theta[i], tau).mean()
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
@@ -327,6 +456,7 @@ def stage_d1(args):
         with torch.no_grad():
             results[key] = {"curve": curve, "train": fit(p, s, theta), "held": fit(p, held, theta_held),
                             "seconds": time.time() - t0, "W": p["W"].flatten().tolist(), "b": p["b"].tolist(),
+                            "W_bar": p["W_bar"].flatten().tolist(), "b_bar": p["b_bar"].tolist(),
                             "held_out": forward(p, st_s, held).flatten().tolist(), "tau": tau}
         results = (json.loads(out_file.read_text()) if out_file.exists() else {}) | {key: results[key]}
         out_file.write_text(json.dumps(results))
@@ -356,6 +486,21 @@ if __name__ == "__main__":
     a.add_argument("--noise_lr", type=float, default=None)
     a.add_argument("--rep", type=int, default=0)
     a.add_argument("--S", type=int, default=16)  # noise draws per environment per training step (D3)
+    a.add_argument("--group", type=int, default=5)  # signals per correlated group (D2/D3 robustness arm)
+    a.add_argument("--sigma_m", type=float, default=0.05)  # SSWM mutation size (D1 mutation-size arm)
+    # D1 batch arm. --batch: environments per step; default = 16 for gradient descent and all for SSWM; 0 = all (full batch).
+    # --brep: index of the mini-batch stream (default: for gradient descent it follows --rep, for SSWM it is 0).
+    a.add_argument("--batch", type=int, default=None)
+    a.add_argument("--brep", type=int, default=0)
+    a.add_argument("--log_every", type=int, default=None)  # D1: steps between fitness records (default 2,000 SSWM, 1,000 gradient descent)
+    # D2/D3: start of the dense student: "random" = small random weights on every edge (runs up to 2026-11-27);
+    # "sparse" = exactly the sparse student's start, with zero weight on every edge E. coli does not have
+    a.add_argument("--dense_start", choices=["random", "sparse"], default="random")
+    a.add_argument("--paired", action="store_true")  # D2/D3: every run of a (c, alpha) trains on the same sequence of environments
+    a.add_argument("--ckpt_every", type=int, default=0)  # D2/D3: save the training state every this many steps and continue from it (0: off)
+    a.add_argument("--ablate_pooling", action="store_true")  # D2/D3 with --fine: also record the dense student's log F without its pooling connections
+    a.add_argument("--fine", action="store_true")  # D2/D3: record a fine-grained trajectory (pilot_teacher_traj_<tag>.json)
     args = a.parse_args()
+    GROUP = args.group  # module-level constant read by Environments
     args.lr = {"sparse": args.lr_sparse, "dense": args.lr_dense}
     {"teacher": stage_teacher, "d23": stage_d23, "d1": stage_d1}[args.stage](args)
