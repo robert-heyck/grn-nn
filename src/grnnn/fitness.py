@@ -31,8 +31,18 @@ def check_finite(v: torch.Tensor) -> torch.Tensor:
 
 
 def sigmas(u: torch.Tensor) -> torch.Tensor:
-    """Standard deviations from u = log sigma, clipped to the allowed range."""
-    return torch.exp(u.clamp(math.log(SIGMA_MIN), math.log(SIGMA_MAX)))
+    """Standard deviations from u = log sigma, clipped to the allowed range.
+
+    The value is exp(u clipped to [log SIGMA_MIN, log SIGMA_MAX]). Its gradient with respect to u is that same value
+    everywhere, also exactly at a limit. This is written out instead of left to torch.clamp because the gradient of
+    torch.clamp exactly at a limit depends on the PyTorch version (1 in version 2.5, used for the reported runs; 0 in
+    later versions). With 0, a noise level that reached a limit could never leave it. For u inside the range, value
+    and gradient are identical to those of the earlier form exp(u.clamp(...)).
+
+    Args: u: log standard deviations, any shape. Returns: standard deviations, same shape.
+    """
+    clipped = u.clamp(math.log(SIGMA_MIN), math.log(SIGMA_MAX))
+    return torch.exp(u + (clipped - u).detach())
 
 
 def log_phi(h: torch.Tensor, theta: torch.Tensor, sigma: torch.Tensor, tau: float, Q: int = 20) -> torch.Tensor:

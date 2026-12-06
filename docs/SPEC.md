@@ -252,7 +252,7 @@ Dense minus sparse, final $\log F$:
 
 - The dense student is ahead in every seed whenever $c > 0$ and $\alpha > 0$, and not otherwise. For scale, at $c = 0.7$, $\alpha = 1$ the sparse student ends at $-29.7$ and the dense one at $-21.9$.
 - **Pooling, in function.** At $c = 0.7$ the dense student's response uses the other sensed signals of a group with coefficient 0.111, the best pooled estimate with 0.112, the sparse student with 0.006. With $c = 0$ the dense coefficient is 0.000.
-- **Pooling, in the connections.** The pooling connections carry 8.5% of the new weight at $c = 0.7$ against 3.8% at $c = 0$, and 81% of the larger ones (above 0.02) have the sign pooling requires (49% at $c = 0$; chance is 50%). Setting them to zero takes the dense student from $-21.9$ to $-28.6$ at $c = 0.7$, close to the sparse student, and lowers the pooling coefficient to 0.030; at $c = 0$ it costs 0.6. Removing as many randomly chosen other new connections costs about 0.6 at either correlation, so that small cost is the general cost of deleting trained connections, not pooling. Pooling is spread over thousands of weak connections, not a few strong ones.
+- **Pooling, in the connections.** The pooling connections carry 8.5% of the new weight at $c = 0.7$ against 3.8% at $c = 0$, and 81% of the larger ones (above 0.02) have the sign pooling requires (49% at $c = 0$; chance is 50%). Setting them to zero takes the dense student from $-21.9$ to $-28.6$ at $c = 0.7$, close to the sparse student, and lowers the pooling coefficient to 0.030; at $c = 0$ it costs 0.6. Removing as many randomly chosen other new connections costs about 0.6 at either correlation, so that small cost is the general cost of deleting trained connections, not pooling. Pooling is spread over thousands of weak connections, not a few strong ones. The class is defined with a response threshold of 0.05 and contains only connections that cannot act through a shared signal, so the ablation underestimates pooling; with thresholds from 0.01 to 0.2 the cost at $c = 0.7$ is 3.4 to 8.1 and at $c = 0$ 0.2 to 0.9 (pilot log, 2026-12-01; `scripts/pilot_pooling_threshold.py`).
 - The references behave as benchmarks, not bounds: the sparse student does better than the single-signal reference ($-29.7$ against $-33.6$), the dense student is within 0.6 of the pooled one.
 
 ### D3: noise is kept when sensing is unreliable, and the wiring that can pool gains less from it
@@ -297,10 +297,9 @@ Gain in $\log F$ from evolvable noise at $\alpha = 1$:
 
 ## 11. Codebase and workflow
 
-- **Tools.** WSL2 in Visual Studio Code, with Claude Code working directly in the repository. PyTorch. Runs so far were made on Robert's laptop (NVIDIA GTX 1660 Ti, 8 logical cores, 7.7 GB of memory). One GPU job at a time fits in memory (about 4 GB each); two CPU jobs can run beside it and slow it by about 1.3 times.
+- **Tools.** WSL2 in Visual Studio Code, with Claude Code working directly in the repository. PyTorch. The runs were made on one laptop (NVIDIA GTX 1660 Ti, 8 logical cores, 7.7 GB of memory). One GPU job at a time fits in memory (about 4 GB each); two CPU jobs can run beside it and slow it by about 1.3 times.
 - **Measured run times** on that machine: D2 run 2 minutes; D3 run 6.6 minutes (20 minutes with 64 noise draws); D1 gradient descent 2 to 17 minutes; D1 SSWM 13 minutes ($K = 24$) to 45 minutes ($K = 96$). The complete grid of section 9 (180 runs, plus the tolerance arm and the 64-draw check) took about 14 hours with CPU jobs beside it; the 28 D1 runs of the second night took about 5.5 hours on two CPU streams.
 - **Every function and non-obvious line is commented**, since the code will be turned in.
-- **Who does what.** Planned: Robert D1, all results figures and shared code; Sam D2; Mateja D3. The runs and analysis reported here were made on Robert's machine.
 - **How to reproduce.** From the repository root, with the virtual environment active:
 
 ```
@@ -311,12 +310,16 @@ python scripts/make_pilot_figures.py
 # presentation figures: summaries first, then the figures
 python scripts/pilot_d1_talk.py; python scripts/pilot_shared_start.py; python scripts/pilot_gene_panel.py; python scripts/pilot_pooling_edges.py
 python scripts/make_pres_figures.py; python scripts/make_viewer_video.py
+# figures of the written report (paper/figures/), from the committed summaries
+python scripts/make_paper_figures.py
+# quick end-to-end check on a CPU (about 2 minutes): the main D2 result
+python scripts/demo.py
 ```
 
   Tags (a run already present in a tag's file is skipped): `c` to `g` = seeds 100 to 500, main grid (sparse students used in the results); `c2` to `g2` = the dense students from the shared start; `tj100`, `tj200`, `tjp100` = trajectories (`tjp100` with the pooling ablation recorded); `t<seed>_<tau2>` = tolerance arm; `m<seed>` = core setting with saved weights; `grp*`, `L*`, `s64*`, `slow100` = checks; D1: `x_*`, `y_*`, `z_*` = teachers 100, 200, 300, `ms96_*` = mutation sizes, `bx*` and `gdall*` = all environments per step, `lv33_*` = 16 per step stopped at $-3.3$, `tr_*` = long runs.
 - **Random streams** in `scripts/pilot_teacher.py`, all set by one `--seed`: teacher, signal groups and $r_k$ = seed; environment draws = seed + 1; training noise = seed + 4; student start = seed + 10 (+ start index in D1); the evaluation set is a fixed stream.
-- **Data that cannot go in git.** Raw runs and trained weights go in a local `runs/` folder (git-ignored). Finished runs are copied to the shared OneDrive folder (from WSL it is under `/mnt/c/Users/<you>/OneDrive - <University>/`), in `grn-nn-runs/{D1,D2,D3}/`; only the owner of a D-folder writes to it, and a copied run is never edited. Never run simulations inside the OneDrive folder (slow, and sync conflicts with files still being written). Small summaries (JSON) and figures go in `results/` and are committed.
-- **GitHub repository** holds everything needed to reproduce and understand the results, but not bulky outputs: source code, tests, the processed network file, docs (this file, `docs/DECISIONS.md`, `docs/PILOT_LOG.md`, `CLAUDE.md`), small result summaries and figures. Work on a branch per module or task; Robert may merge directly while working alone, pull requests with one reviewer once collaborators join; a test for each interface.
+- **Data that cannot go in git.** Raw runs and trained weights go in a local `runs/` folder (git-ignored, about 1.1 GB). Small summaries (JSON) and figures go in `results/` and are committed.
+- **GitHub repository** holds everything needed to reproduce and understand the results, but not bulky outputs: source code, tests, the processed network file, docs (this file, `docs/DECISIONS.md`, `docs/PILOT_LOG.md`, `CLAUDE.md`), small result summaries and figures. There is a test for each interface.
 - **CLAUDE.md** at the repository root holds the conventions (units, array shapes, signs, seeding, how to run tests). Claude Code reads it at the start of every session.
 
 ```
@@ -330,13 +333,14 @@ grn-nn/
   scripts/         pilot_teacher.py (all training runs), pilot_*.py (analysis), make_pres_figures.py (presentation figures),
                    make_pilot_figures.py, make_talk_figures.py, make_network_figure.py, make_viewer.py, make_viewer_video.py
   tests/
+  paper/           figures/ of the written report
   results/         summaries/, figures/, viewer/ (committed)
   runs/            raw outputs and trained weights (git-ignored)
 ```
 
-| Module | Contents | Owner |
-| --- | --- | --- |
-| Data & network | RegulonDB parsing, signal pruning, acyclic ordering, sensor map, scaled-down D1 network | Robert |
-| Model core | forward pass, nonlinearity, noise, fitness estimators, gradient descent trainer, SSWM engine | Robert first, then shared |
-| Environments | teacher, signals, sensing noise (now in `scripts/pilot_teacher.py`) | Robert |
-| Experiments | D1 and figures: Robert; D2: Sam; D3: Mateja | see above |
+| Module | Contents |
+| --- | --- |
+| Data & network | RegulonDB parsing, signal pruning, acyclic ordering, sensor map, scaled-down D1 network |
+| Model core | forward pass, nonlinearity, noise, fitness estimators, gradient descent trainer, SSWM engine |
+| Environments | teacher, signals, sensing noise (in `scripts/pilot_teacher.py`) |
+| Experiments | training runs, summaries and figures (`scripts/`) |

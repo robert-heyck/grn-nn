@@ -65,12 +65,22 @@ def d1():
 
 def d1_version(D, name):
     """The two slides of one version D (a dict written by pilot_d1_talk.py), saved as <name>_1.png and <name>_2.png."""
+    fig = plt.figure(figsize=(10.5, 3.9), constrained_layout=True)
+    d1_top(fig, D)
+    fig.savefig(FIG + name + "_1.png")
+    plt.close(fig)
+    fig = plt.figure(figsize=(14 if D["mutation"] else 9.5, 4.5), constrained_layout=True)
+    d1_bottom(fig, D)
+    fig.savefig(FIG + name + "_2.png")
+    plt.close(fig)
+
+
+def d1_top(fig, D):
+    """D1 (a, b) drawn into fig (a figure or subfigure): loss on the training and on new environments, one run per method."""
     level, shown = D["level"], D["traj_level"]  # stopping level of the compared networks; level the long runs are shown up to
     # what each method uses per step and the fitness at which networks are compared are stated on the slide in words
     # (D["gd"], D["sswm"], D["level"]); the figure carries no header
-
-    # ---- slide 1: (a) loss on the training environments, (b) on new environments, one run per method
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.9), sharey=True, constrained_layout=True)
+    axes = fig.subplots(1, 2, sharey=True)
     for m, (color, label) in METHOD.items():
         c = np.array(D["curves"][m])  # (records, 3): step, training log F (all 96 environments), log F on new environments
         end = int(np.argmax(c[:, 1] >= shown)) if (c[:, 1] >= shown).any() else len(c) - 1  # first record at the common level
@@ -90,13 +100,14 @@ def d1_version(D, name):
     axes[0].set_ylabel(r"loss ($-\log F$)")
     axes[0].legend(loc="upper right", fontsize=10)
     for ax, letter in zip(axes, "ab"): panel_label(ax, letter)
-    fig.savefig(FIG + name + "_1.png")
-    plt.close(fig)
 
-    # ---- slide 2: (c) weights and (d) outputs of pairs of final networks, (e) mutation size (if the version has several)
+
+def d1_bottom(fig, D):
+    """D1 (c, d, e) drawn into fig: (c) weights and (d) outputs of pairs of final networks, (e) weight correlation
+    against the mutation size (if the version has several sizes)."""
     M = D["mutation"]
     panels = 3 if M else 2
-    fig, axes = plt.subplots(1, panels, figsize=(14 if M else 9.5, 4.5), constrained_layout=True, gridspec_kw={"width_ratios": [1, 1, 1.1][:panels]})
+    axes = fig.subplots(1, panels, gridspec_kw={"width_ratios": [1, 1, 1.1][:panels]})
     rows = [("GD, same start", "GD, same start", AQUA), ("GD, different starts", "GD, diff. starts", AQUA),
             ("between, same start", "SSWM vs GD, same start", MUTED), ("between, different starts", "SSWM vs GD, diff. starts", MUTED),
             ("SSWM, same start", "SSWM, same start", VIOLET), ("SSWM, different starts", "SSWM, diff. starts", VIOLET),
@@ -137,8 +148,6 @@ def d1_version(D, name):
         ax.set_xticks(sizes); ax.set_xticklabels([f"{x:g}" if x >= 0.0125 else f"{x:.3f}" for x in sizes]); ax.minorticks_off()
         ax.legend(loc="lower left", fontsize=9)
     for ax, letter in zip(axes, "cde"): panel_label(ax, letter)
-    fig.savefig(FIG + name + "_2.png")
-    plt.close(fig)
 
 
 def mean_line(ax, x, groups, color, marker, label, ls="-"):
@@ -180,8 +189,21 @@ def trajectories():
 def d2():
     """D2. Slide 1: sparse and dense student from the same start, without evolvable noise, (a) c = 0 (b) c = 0.7.
     Slide 2: (c, d) final log F against the sensing noise, (e) dense advantage against the correlation."""
-    T = trajectories()
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.9), sharey=True, constrained_layout=True)
+    fig = plt.figure(figsize=(10.5, 3.9), constrained_layout=True)
+    d2_top(fig, trajectories())
+    fig.savefig(FIG + "pres_d2_1.png")
+    plt.close(fig)
+    if not os.path.exists(SUM + "pilot_teacher_shared_start.json"):
+        return
+    fig = plt.figure(figsize=(12.5, 4.1), constrained_layout=True)
+    d2_bottom(fig, json.load(open(SUM + "pilot_teacher_shared_start.json")))
+    fig.savefig(FIG + "pres_d2_2.png")
+    plt.close(fig)
+
+
+def d2_top(fig, T):
+    """D2 (a, b) drawn into fig: loss on new environments along training, trajectories T, (a) c = 0 (b) c = 0.7."""
+    axes = fig.subplots(1, 2, sharey=True)
     for ax, c, title in zip(axes, (0.0, 0.7), (r"Independent signals (c = 0), $\alpha$ = 1", r"Correlated signals (c = 0.7), $\alpha$ = 1")):
         for wiring, color in WIRING.items():
             e = T[f"{wiring}|c{c}|a1.0|noise0"]["eval"]  # evaluations on the fixed set of 256 new environments
@@ -194,14 +216,13 @@ def d2():
     axes[0].set_ylabel(r"loss ($-\log F$) on 256 new envs.")
     axes[0].legend(loc="upper right", fontsize=9)
     for ax, letter in zip(axes, "ab"): panel_label(ax, letter)
-    fig.savefig(FIG + "pres_d2_1.png")
-    plt.close(fig)
-    if not os.path.exists(SUM + "pilot_teacher_shared_start.json"):
-        return
 
-    S = json.load(open(SUM + "pilot_teacher_shared_start.json"))
+
+def d2_bottom(fig, S, short=False):
+    """D2 (c, d, e) drawn into fig, from the shared-start summary S: (c, d) final log F against the sensing noise,
+    (e) dense advantage against the correlation. short: a shorter title of (e), for a figure narrower than the slide."""
     theory = [t for t in S["theory"] if "tau2" not in t]
-    fig, axes = plt.subplots(1, 3, figsize=(12.5, 4.1), constrained_layout=True)
+    axes = fig.subplots(1, 3)
     for ax, c in zip(axes[:2], (0.0, 0.7)):
         rows = sorted((r for r in S["d2"] if r["c"] == c), key=lambda r: r["alpha"])
         x = [r["alpha"] for r in rows]
@@ -222,11 +243,9 @@ def d2():
     x = [r["c"] for r in rows]
     mean_line(ax, x, [r["gap"] for r in rows], INK, "o", None)  # (the difference between the two references is in the summary)
     ax.axhline(0, color=MUTED, lw=0.8)
-    ax.set(title=r"Advantage grows with correlation ($\alpha$ = 1)", xlabel="correlation of signals within a group, c", ylabel=r"$\log F$, dense minus sparse")
+    ax.set(title=r"Dense advantage ($\alpha$ = 1)" if short else r"Advantage grows with correlation ($\alpha$ = 1)", xlabel="correlation of signals within a group, c", ylabel=r"$\log F$, dense minus sparse")
     ax.set_xticks(x)
     for ax, letter in zip(axes, "cde"): panel_label(ax, letter)
-    fig.savefig(FIG + "pres_d2_2.png")
-    plt.close(fig)
 
 
 def d3():
@@ -236,40 +255,62 @@ def d3():
     the dense student's gain as a fraction of the sparse student's."""
     T = trajectories()
     # (c, alpha, title) of panels a and b: the control first
-    versions = {"pres_d3_1.png": ((0.0, 1.0, r"Independent signals (c = 0), $\alpha$ = 1"), (0.7, 1.0, r"Correlated signals (c = 0.7), $\alpha$ = 1")),
+    versions = {"pres_d3_1.png": D3_CONDITIONS,
                 "pres_d3_backup_exact_sensing.png": ((0.7, 0.0, r"Exact sensing ($\alpha$ = 0), c = 0.7"), (0.7, 1.0, r"Noisy sensing ($\alpha$ = 1), c = 0.7"))}
     for name, conditions in versions.items():
-        fig, axes = plt.subplots(2, 2, figsize=(11, 6.2), sharex=True, constrained_layout=True, gridspec_kw={"height_ratios": [1.5, 1]})
-        for j, (c, alpha, title) in enumerate(conditions):
-            top, low = axes[0, j], axes[1, j]
-            for wiring, color in WIRING.items():
-                e = T[f"{wiring}|c{c}|a{alpha}|noise1"]["eval"]
-                x = [r["step"] for r in e]
-                top.plot(x, [-r["logF"] for r in e], color=color, lw=2, label=wiring)
-                top.plot(x, [-r["noise_off"] for r in e], "--", color=color, lw=1.4, label=f"{wiring} (noise = zero)")  # same network, noise switched off
-                if "ablated" in e[0]:  # same network with its noise, pooling connections set to zero
-                    top.plot(x, [-r["ablated"] for r in e], color=DARKRED, lw=1.6, label=f"{wiring} (no pooling)")
-                # NOISY is a standard deviation in the units of the regulator's input (not in units of tau)
-                low.plot(x, [sum(v > NOISY for v in r["sensor_noise"]) for r in e], color=color, lw=2, label=f"{wiring}, sensing noise")
-                low.plot(x, [sum(v > NOISY for v in r["reg_promoter_noise"]) for r in e], ":", color=color, lw=1.8, label=f"{wiring}, expression noise")
-            top.set(yscale="log", title=title)
-            low.set(xlabel="Time (training steps)", ylim=(0, 120))
-            time_axis(low)
-            panel_label(top, "ab"[j])
-        axes[0, 0].set_ylabel("loss (256 new envs.)"); axes[1, 0].set_ylabel(f"regulators with noise > {NOISY}")
-        for ax in axes[0]:  # plain numbers on the loss axis, spaced for the range of the panel
-            low_end = ax.get_ylim()[0]
-            ticks = [t for t in ((15, 20, 30, 50, 100) if low_end > 5 else (0.3, 1, 3, 10, 30, 100)) if t > low_end]
-            ax.set_yticks(ticks); ax.set_yticklabels([f"{t:g}" for t in ticks]); ax.minorticks_off()
-        axes[0, 0].legend(loc="lower left", fontsize=9); axes[1, 0].legend(loc="upper left", fontsize=8.5)
+        fig = plt.figure(figsize=(11, 6.2), constrained_layout=True)
+        d3_top(fig, T, conditions)
         fig.savefig(FIG + name)
         plt.close(fig)
     if not os.path.exists(SUM + "pilot_teacher_shared_start.json"):
         return
-
-    S = json.load(open(SUM + "pilot_teacher_shared_start.json"))
-    GP = json.load(open(SUM + "pilot_teacher_gene_panel.json")) if os.path.exists(SUM + "pilot_teacher_gene_panel.json") else None
     fig = plt.figure(figsize=(15.5, 4.5), constrained_layout=True)
+    d3_bottom(fig, json.load(open(SUM + "pilot_teacher_shared_start.json")), gene_panel())
+    fig.savefig(FIG + "pres_d3_2.png")
+    plt.close(fig)
+
+
+D3_CONDITIONS = ((0.0, 1.0, r"Independent signals (c = 0), $\alpha$ = 1"), (0.7, 1.0, r"Correlated signals (c = 0.7), $\alpha$ = 1"))
+
+
+def gene_panel():
+    """The summary of pilot_gene_panel.py (expression of two output genes under the evolved noise), or None if absent."""
+    f = SUM + "pilot_teacher_gene_panel.json"
+    return json.load(open(f)) if os.path.exists(f) else None
+
+
+def d3_top(fig, T, conditions):
+    """D3 (a, b) drawn into fig: trajectories T with evolvable noise in the two conditions (c, alpha, title); above the
+    loss (with the noise switched off: dashed; without pooling connections: dark red), below the number of noisy regulators."""
+    axes = fig.subplots(2, 2, sharex=True, gridspec_kw={"height_ratios": [1.5, 1]})
+    for j, (c, alpha, title) in enumerate(conditions):
+        top, low = axes[0, j], axes[1, j]
+        for wiring, color in WIRING.items():
+            e = T[f"{wiring}|c{c}|a{alpha}|noise1"]["eval"]
+            x = [r["step"] for r in e]
+            top.plot(x, [-r["logF"] for r in e], color=color, lw=2, label=wiring)
+            top.plot(x, [-r["noise_off"] for r in e], "--", color=color, lw=1.4, label=f"{wiring} (noise = zero)")  # same network, noise switched off
+            if "ablated" in e[0]:  # same network with its noise, pooling connections set to zero
+                top.plot(x, [-r["ablated"] for r in e], color=DARKRED, lw=1.6, label=f"{wiring} (no pooling)")
+            # NOISY is a standard deviation in the units of the regulator's input (not in units of tau)
+            low.plot(x, [sum(v > NOISY for v in r["sensor_noise"]) for r in e], color=color, lw=2, label=f"{wiring}, sensing noise")
+            low.plot(x, [sum(v > NOISY for v in r["reg_promoter_noise"]) for r in e], ":", color=color, lw=1.8, label=f"{wiring}, expression noise")
+        top.set(yscale="log", title=title)
+        low.set(xlabel="Time (training steps)", ylim=(0, 120))
+        time_axis(low)
+        panel_label(top, "ab"[j])
+    axes[0, 0].set_ylabel("loss (256 new envs.)"); axes[1, 0].set_ylabel(f"regulators with noise > {NOISY}")
+    for ax in axes[0]:  # plain numbers on the loss axis, spaced for the range of the panel
+        low_end = ax.get_ylim()[0]
+        ticks = [t for t in ((15, 20, 30, 50, 100) if low_end > 5 else (0.3, 1, 3, 10, 30, 100)) if t > low_end]
+        ax.set_yticks(ticks); ax.set_yticklabels([f"{t:g}" for t in ticks]); ax.minorticks_off()
+    axes[0, 0].legend(loc="lower left", fontsize=9); axes[1, 0].legend(loc="upper left", fontsize=8.5)
+
+
+def d3_bottom(fig, S, GP, short=False):
+    """D3 (c, d, e) drawn into fig, from the shared-start summary S and the gene-panel summary GP (or None): (c) simulated
+    against predicted gain, (d) two output genes under the evolved noise, (e) gain of each wiring against the correlation.
+    short: shorter panel titles, for a figure narrower than the slide."""
     grid = fig.add_gridspec(1, 3, width_ratios=[1, 1.2, 1])
     ax_c, ax_e = fig.add_subplot(grid[0]), fig.add_subplot(grid[2])
     # (c) one point per trained pair of runs: seed x correlation x sensing noise x wiring
@@ -280,7 +321,7 @@ def d3():
             ax.plot(*zip(*pts), marker, color=WIRING[w], ms=6, mec="white", mew=0.8, label=w, ls="")
     lim = [0, 33]
     ax.plot(lim, lim, color=MUTED, lw=0.9)
-    ax.set(title="Benefit of noise: predicted against simulated", xlabel=r"predicted $\log F$ noise gain" + "\n(bet-hedging theory)", ylabel=r"simulated $\log F$ noise gain", xlim=lim, ylim=lim)
+    ax.set(title="Predicted against simulated gain" if short else "Benefit of noise: predicted against simulated", xlabel=r"predicted $\log F$ noise gain" + "\n(bet-hedging theory)", ylabel=r"simulated $\log F$ noise gain", xlim=lim, ylim=lim)
     ax.text(0.98, 0.04, "one point per seed, c, and " + r"$\alpha$", transform=ax.transAxes, ha="right", va="bottom", fontsize=8.5, color=MUTED)
     ax.legend(loc="upper left", fontsize=9)
     # (d) two output genes under the evolved noise (pilot_gene_panel.py). Histograms of the cells' log expression relative
@@ -317,7 +358,7 @@ def d3():
                 row[0].text(1.0, -0.2, "log expression relative to the optimum", transform=row[0].transAxes, ha="center", va="top", fontsize=10, color=INK).set_in_layout(False)
         # title and letter of the panel, also outside the automatic layout; an empty text reserves their height
         corner.annotate(" ", (0, 1), xycoords="axes fraction", xytext=(0, 40), textcoords="offset points")
-        corner.annotate(f"Dense is closer to the optimum and hedges less (c = {GP['c']:g})", (0, 1), xycoords="axes fraction", xytext=(0, 22), textcoords="offset points",
+        corner.annotate(f"Two output genes under evolved noise (c = {GP['c']:g})" if short else f"Dense is closer to the optimum and hedges less (c = {GP['c']:g})", (0, 1), xycoords="axes fraction", xytext=(0, 22), textcoords="offset points",
                         fontsize=10.5, fontweight="bold", color=INK, ha="left", va="baseline").set_in_layout(False)
         corner.annotate("d", (0, 1), xycoords="axes fraction", xytext=(-6, 36), textcoords="offset points", fontsize=13, fontweight="bold", color=INK, ha="right", va="bottom").set_in_layout(False)
     # (e) gain of each wiring against the correlation: mean over the five seeds. The seeds differ in their teacher, so
@@ -330,8 +371,6 @@ def d3():
     ax.legend(loc="lower left", fontsize=9)
     ax.set_xticks(cs)
     for ax, letter in zip((ax_c, ax_e), "ce"): panel_label(ax, letter)
-    fig.savefig(FIG + "pres_d3_2.png")
-    plt.close(fig)
 
 
 FIGURES = {"d1": (d1, "pilot_teacher_d1_talk.json"), "d2": (d2, "pilot_teacher_traj_tj100.json"), "d3": (d3, "pilot_teacher_traj_tj100.json")}

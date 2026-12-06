@@ -4,13 +4,6 @@ Running record of the runs and what they showed, in order. This file covers the 
 its first pilots on 2026-11-25 to the runs behind the presentation figures (`results/figures/pres_*.png`). The pilots
 of the earlier design are in `docs/PILOT_LOG_v1.md`. Later entries correct earlier ones where stated.
 
-## To do
-
-- **Shared OneDrive folder.** Raw runs and trained networks are not in git (`runs/`, about 1.1 GB). Create the shared
-  folder before collaborators need them (SPEC section 11).
-- Robert: say when collaborators have joined, so that changes go through pull requests again (CLAUDE.md, Git).
-- Optional: the mini-batch version of the D1 figure has one teacher; two more would take about 3 hours of CPU.
-
 # Teacher design pilots, 2026-11-25
 
 Pilots of the design discussed with Robert on 2026-11-25, which became the specification (`docs/SPEC.md`) on 2026-11-30.
@@ -828,4 +821,59 @@ ablated curve lies slightly above the dense curve even with independent signals.
 noise, 512 new environments): removing the pooling connections costs 0.94 at c = 0 and 7.80 at c = 0.7; removing as many
 randomly chosen "other" new connections costs 0.57 and 0.55 (they carry about twice the summed weight at c = 0 and about
 the same at c = 0.7). The pooling-specific cost is therefore about 0.4 at c = 0 and 7.2 at c = 0.7.
+
+
+### Pooling ablation: how it depends on the response threshold, and what it leaves out (2026-12-01)
+
+- **Why:** Robert asked whether the definition of a pooling connection is sensible: the threshold 0.05 for "responds
+  to a signal" is arbitrary, and the condition that source and target share no signal is not necessary for a
+  connection to pool.
+- **Run:** `scripts/pilot_pooling_threshold.py` (no training; the saved dense students of tags `c2` to `g2`, no
+  evolvable noise, alpha = 1; evaluated on the CPU, whose 256 evaluation environments differ from those of the GPU
+  runs, so the intact log F is -21.7 here against -21.9 in the results). Summary:
+  `results/summaries/pilot_teacher_pooling_threshold.json`.
+- **Threshold.** Cost = drop of log F when the class is set to zero; mean over 5 seeds; the control removes as many
+  randomly chosen "other" connections.
+
+  | threshold | pooling connections | own connections | cost, c = 0 | cost, c = 0.7 | control, c = 0.7 |
+  | --- | --- | --- | --- | --- | --- |
+  | 0.01 | 39,557 | 248,735 | 0.30 | 3.38 | 0.99 |
+  | 0.02 | 45,356 | 179,143 | 0.49 | 4.84 | 0.90 |
+  | 0.05 (results) | 34,990 | 67,521 | 0.93 | 8.09 | 0.53 |
+  | 0.1 | 15,102 | 16,789 | 0.81 | 7.92 | 0.27 |
+  | 0.2 | 2,390 | 1,365 | 0.19 | 3.36 | 0.05 |
+
+- **Reading:** at every threshold the cost is 4 to 18 times larger at c = 0.7 than at c = 0 and well above the
+  control, so the qualitative result does not depend on the threshold. The size does: about 8 at 0.05 and 0.1, 3 to 5
+  at the extremes. At low thresholds most pairs of nodes share a signal, so pooling connections are reclassified as
+  "own" and no longer removed; at high thresholds the class is too small (yet 2,390 connections, 0.5% of the new
+  ones, still carry 3.4).
+- **What the class leaves out** (it is "connections that can only act through pooling", not "all connections that
+  pool"): (1) connections whose source carries both a signal the target already receives and another of the same
+  group are classified as own. From `pilot_teacher_pooling_edges.json`: removing the own class lowers the pooling
+  coefficient from 0.111 to 0.086 (removing the pooling class: to 0.030), but costs 14.4 at c = 0.7 and also 10.3 at
+  c = 0, so it cannot serve as a test of pooling. (2) Two-step routes through a regulator that carries the signal
+  only in the trained student (the classes are defined from the teacher). (3) The 87 E. coli connections of the
+  pooling kind and any retuned E. coli weights. All three make the ablation an underestimate.
+- **Consequence for the wording:** "6.7 of the 7.8 advantage" is specific to the threshold 0.05. Robust statement:
+  connections that can only act through pooling account for roughly half to all of the dense advantage, depending on
+  the threshold, and cost almost nothing when signals are independent. "Dense (no pooling)" in the figures means
+  "pooling-only connections removed".
+- Not yet done: the split of the pooling connections by kind of target (regulator or output node).
+
+# Preparing the code for submission (2026-12-05)
+
+No new training runs. The folder that is handed in is built by `scripts/make_submission.sh` (a copy without the
+virtual environment, the raw runs, and git files) and was tested from a fresh install (Python 3.12, PyTorch 2.15, CPU
+build): `pytest tests/`, `scripts/demo.py`, and `scripts/make_paper_figures.py`. Two problems appeared and were fixed.
+
+- **Noise levels at a limit could not leave it under newer PyTorch.** `fitness.sigmas` clipped the log noise level
+  with `torch.clamp`, and the training loops also clip the stored parameter after every step, so a level can sit
+  exactly at a limit. The gradient of `torch.clamp` exactly at a limit is 1 in PyTorch 2.5.1 (used for all reported
+  runs) and 0 in PyTorch 2.15, where such a level was therefore stuck (test `test_noise_at_the_limit_can_come_back`
+  failed). `sigmas` now passes the gradient explicitly. Inside the range nothing changes: 40 training steps with
+  evolvable noise under PyTorch 2.5.1 give bit-identical parameters with the old and the new function. The reported
+  results are not affected.
+- **`runs.git_state` failed outside a git repository** (five tests of the earlier design's run records). It now
+  records "not a git repository" in the manifest.
 

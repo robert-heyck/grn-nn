@@ -17,14 +17,6 @@ Three deliverables (SPEC section 2): D1 SSWM against gradient descent, D2 dense 
 sparse wiring under noisy sensing, D3 evolvable noise (bet-hedging). The results are complete
 (SPEC section 10; figures `results/figures/pres_*.png`).
 
-## Who are you working with?
-
-If `CLAUDE.local.md` exists, it names the person. If not, ask once, before any work:
-"Are you Robert, Mateja or Sam?" and save the answer in `CLAUDE.local.md` (git-ignored).
-Then work on that person's part (SPEC section 11) and tell them how long their runs will take
-before starting them. Do not do someone else's part without that person's agreement.
-Robert makes all results figures.
-
 ## Rules for working on this code
 
 1. **The spec decides.** Every modeling choice (node model, fitness, environments,
@@ -51,7 +43,7 @@ Robert makes all results figures.
   not under `/mnt/c` (much slower).
 - Python 3.11 or later, virtual environment in `.venv/` (git-ignored).
   Setup: `python -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"`.
-- PyTorch with CUDA (Robert's machine: NVIDIA GTX 1660 Ti). Install the CUDA build of
+- PyTorch with CUDA (the runs were made on an NVIDIA GTX 1660 Ti). Install the CUDA build of
   PyTorch following pytorch.org, then check `python -c "import torch; print(torch.cuda.is_available())"`.
 - The GPU can become unavailable to WSL after the laptop sleeps ("GPU access blocked by the
   operating system"); `wsl --shutdown` from Windows restores it. Long GPU runs should use
@@ -67,8 +59,10 @@ data/curated/    the sensor table
 data/processed/  network files produced by scripts/build_network.py (full network, and d1/)
 src/grnnn/       the package: network.py, model.py, fitness.py, train_gd.py, sswm.py
                  (envs.py, metrics.py, runs.py belong to the earlier design; the final runs do not use them)
-scripts/         pilot_teacher.py (all training runs), pilot_*.py (summaries), make_*.py (figures, viewer, video)
+scripts/         pilot_teacher.py (all training runs), pilot_*.py (summaries), make_*.py (figures, viewer, video),
+                 demo.py (two-minute end-to-end check)
 tests/           pytest tests
+paper/           figures/ of the written report (drawn by scripts/make_paper_figures.py)
 results/         summaries/ (JSON), figures/, viewer/ — committed
 runs/            raw run outputs and trained networks — git-ignored, never committed
 ```
@@ -113,17 +107,9 @@ runs/            raw run outputs and trained networks — git-ignored, never com
   present in the tag's result file is skipped. D2/D3 results: `results/summaries/pilot_teacher_d23_<tag>.json`
   (+ `pilot_teacher_traj_<tag>.json` with `--fine`); D1 results: `runs/pilot_teacher/d1/` (large, not committed).
   The tags are listed in SPEC section 11 and in `docs/PILOT_LOG.md`.
-- Write raw outputs only inside `runs/`. Never run simulations inside the OneDrive folder.
-- To share raw runs, copy them to the shared OneDrive folder (SPEC section 11). Ask the human
-  for the exact OneDrive path the first time. Never edit a copied run.
+- Write raw outputs only inside `runs/`.
 
 ### Git
-- One branch per module or task. While Robert works alone, branches are merged straight
-  into `main`; once Robert says collaborators have joined, through a pull request reviewed
-  by one other person. Commit messages say what changed and why.
+- Commit messages say what changed and why.
 - Never commit `runs/`, `.venv/`, large binary files, or credentials.
 - Commit result summaries and figures in `results/`.
-
-## Who does what
-
-See SPEC section 11. Robert: D1, figures, shared code. Sam: D2. Mateja: D3.

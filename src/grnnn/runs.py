@@ -80,7 +80,11 @@ def config_hash(cfg: dict) -> str:
 def git_state() -> dict:
     """Current commit and whether tracked files have uncommitted changes."""
     run = lambda *a: subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
-    return {"commit": run("rev-parse", "HEAD"), "uncommitted_changes": bool(run("status", "--porcelain", "-uno"))}
+    try:
+        return {"commit": run("rev-parse", "HEAD"), "uncommitted_changes": bool(run("status", "--porcelain", "-uno"))}
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        # a copy of the code without git history (for example the folder that is handed in): recorded as such
+        return {"commit": "not a git repository", "uncommitted_changes": False}
 
 
 def structure_row(p, p0, st, mode) -> dict:

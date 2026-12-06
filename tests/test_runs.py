@@ -47,7 +47,9 @@ def test_gradient_run_outputs(tmp_path):
     np.testing.assert_allclose([float(r["progress"]) for r in s], 1 - v / v[0], atol=1e-5)
     assert len(rows(d / "structure.csv")) == 3 and float(rows(d / "structure.csv")[0]["dist_W"]) == 0
     m = json.loads((d / "manifest.json").read_text())
-    assert m["status"] == "finished" and len(m["git"]["commit"]) == 40 and "result.json" in m["checksums"]
+    # a commit hash (40 characters), or the explicit marker of a copy without git history
+    assert m["status"] == "finished" and (len(m["git"]["commit"]) == 40 or m["git"]["commit"] == "not a git repository")
+    assert "result.json" in m["checksums"]
     cfg = yaml.safe_load((d / "config.yaml").read_text())
     assert cfg["seed"] == 100 and d.name == f"{runs.config_hash(runs.check_config(BASE))}_seed100"
     with pytest.raises(FileExistsError):  # finished runs are never overwritten
