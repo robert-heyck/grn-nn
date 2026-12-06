@@ -33,7 +33,7 @@ pip install -e ".[dev]"
 | --- | --- | --- | --- | --- |
 | Tests | `pytest tests/` | 15 s | every interface: network files, node model, fitness, gradient descent, SSWM | `53 passed` |
 | Demo | `python scripts/demo.py` | 2 min | trains a sparse and a dense network from scratch and tests the main result of D2 | last line `RESULT: as expected` |
-| Figures | `python scripts/make_paper_figures.py` | 20 s | redraws Figures 1 to 3 of the report from the stored results | new files in `paper/figures/`, identical to the report's figures |
+| Figures | `python scripts/make_paper_figures.py` | 20 s | redraws Figures 2 to 4 of the report from the stored results | new files in `paper/figures/`, identical to the report's figures |
 
 The tests may end with one or two lines starting with `HighsMipSolverData`. They are printed by the optimization
 library that the network-building test uses and do not indicate a problem.
@@ -61,10 +61,10 @@ training anything.
 
 | Figure of the report | File | Drawn by | Read from (`results/summaries/`) | Summary written by |
 | --- | --- | --- | --- | --- |
-| Network picture | `paper/figures/fig0_network.png` | one frame of the video made by `make_viewer_video.py` | `data/processed/` | (none) |
-| D1 | `paper/figures/fig1_d1.png` (both methods on 16 environments per step); `fig1_d1_all_environments.png` (on all 96) | `make_paper_figures.py` | `pilot_teacher_d1_talk.json` | `pilot_d1_talk.py` * |
-| D2 | `paper/figures/fig2_d2.png` | `make_paper_figures.py` | `pilot_teacher_traj_tj100.json`, `pilot_teacher_traj_tjp100.json`, `pilot_teacher_shared_start.json` | `pilot_teacher.py` (training runs), `pilot_shared_start.py` |
-| D3 | `paper/figures/fig3_d3.png` | `make_paper_figures.py` | `pilot_teacher_traj_tj100.json`, `pilot_teacher_shared_start.json`, `pilot_teacher_gene_panel.json` | `pilot_teacher.py`, `pilot_shared_start.py`, `pilot_gene_panel.py` * |
+| Fig. 1 (network picture) | `paper/figures/fig0_network.png` | one frame of the video made by `make_viewer_video.py` | `data/processed/` | (none) |
+| Fig. 2 (D1) | `paper/figures/fig1_d1.png` (both methods on 16 environments per step); `fig1_d1_all_environments.png` (on all 96) | `make_paper_figures.py` | `pilot_teacher_d1_talk.json` | `pilot_d1_talk.py` * |
+| Fig. 3 (D2) | `paper/figures/fig2_d2.png` | `make_paper_figures.py` | `pilot_teacher_traj_tj100.json`, `pilot_teacher_traj_tjp100.json`, `pilot_teacher_shared_start.json` | `pilot_teacher.py` (training runs), `pilot_shared_start.py` |
+| Fig. 4 (D3) | `paper/figures/fig3_d3.png` | `make_paper_figures.py` | `pilot_teacher_traj_tj100.json`, `pilot_teacher_shared_start.json`, `pilot_teacher_gene_panel.json` | `pilot_teacher.py`, `pilot_shared_start.py`, `pilot_gene_panel.py` * |
 
 All scripts are in `scripts/`. The numbers quoted in the report for the pooling ablation are in
 `pilot_teacher_pooling_edges.json` (written by `pilot_pooling_edges.py` *) and
